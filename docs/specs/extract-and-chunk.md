@@ -71,7 +71,7 @@ def chunk_pages(
 
 - A `RecursiveCharacterTextSplitter` with `chunk_size=chunk_tokens`, `chunk_overlap=overlap` and `length_function=count_tokens`. The default separators are `["\n\n", "\n", " ", ""]`.
 - The splitter runs once **per page**, so overlap and splitting never reach across a page break.
-- `count_tokens` defaults to the Voyage tokenizer: `tokenizers.Tokenizer.from_pretrained("voyageai/voyage-4")`. That's the same call `voyageai.Client.tokenizer` makes internally, so no API key is needed. It's loaded once and cached in the module. Tests pass in their own counter, so they never touch the network.
+- `count_tokens` defaults to the Voyage tokenizer: `tokenizers.Tokenizer.from_pretrained("MongoDB/voyage-4")`. That's the same call `voyageai.Client.tokenizer` makes internally, so no API key is needed. It's loaded once and cached in the module. Tests pass in their own counter, so they never touch the network.
 - The tokenizer repo is derived from `config.EMBEDDING_MODEL`, so changing the model keeps the token counts consistent.
 - **Verified 2026-11-22:** the tokenizer downloads from Hugging Face and loads in under a second, and its count matches `voyageai.Client.count_tokens` (17 = 17 on a sample sentence).
 
