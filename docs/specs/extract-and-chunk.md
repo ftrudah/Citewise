@@ -1,6 +1,6 @@
 # Spec: PDF extraction and page-aware chunking
 
-Status: approved 2026-11-27 · Last updated: 2026-11-27 · Parent: `docs/PRD.md` (first "After setup" task)
+Status: approved 2026-11-27 · Last updated: 2026-12-05 · Parent: `docs/PRD.md` (first "After setup" task)
 
 ## Objective
 
@@ -24,6 +24,8 @@ This covers the plan's ingestion steps 2 and 3: "Extract text per page" and "Chu
 | Chunking library | `langchain-text-splitters` 1.1.3, `RecursiveCharacterTextSplitter` (approved 2026-11-22) |
 | Token counting | Voyage's own `voyage-4` tokenizer, loaded locally with `tokenizers` (approved 2026-11-22) |
 | PDF extractor | `pypdf` 7.1.0, `extraction_mode="plain"`; swap only if the text is poor (PRD) |
+| Encrypted PDFs | pypdf's `crypto` extra (`cryptography`) for AES; PDFs that need a password to open stay unsupported (approved 2026-12-03, `docs/decisions/001-cryptography-for-aes-pdfs.md`) |
+| Broken character maps | pypdf's `fonts` extra (`fontTools`) repairs map entries that give a glyph half a character, from the embedded font's own table; halves left over become labels such as `[math letter or digit]` and are counted per page (approved 2026-12-05, `docs/decisions/002-fonttools-for-broken-character-maps.md`) |
 
 ## Design
 
@@ -34,6 +36,7 @@ This covers the plan's ingestion steps 2 and 3: "Extract text per page" and "Chu
 class Page:
     number: int   # 1-based, as a reader would cite it
     text: str     # "" when the page has no extractable text
+    unreadable: int = 0  # characters the PDF gives only half of; `text` shows a label for each
 
 
 def extract_pages(path: str | Path, reader_factory=PdfReader) -> list[Page]:
@@ -43,6 +46,7 @@ def extract_pages(path: str | Path, reader_factory=PdfReader) -> list[Page]:
 - Uses `reader_factory(path)`, which defaults to `pypdf.PdfReader`, and calls `page.extract_text(extraction_mode="plain")` on each page (checked against the installed 7.1.0 signatures). Tests pass a fake factory: any object with `.pages` whose pages have `.extract_text(**kwargs) -> str` works.
 - Light normalization only: `\r\n` becomes `\n`, and leading and trailing whitespace is stripped from each page. Paragraph breaks are kept.
 - A page whose text is empty after stripping keeps `text=""`. Reporting it is the caller's job (see `empty_pages`).
+- A page whose text holds UTF-16 surrogate halves, which the tokenizer rejects, is repaired from the embedded TrueType font's own character table and extracted again. Halves left over become labels naming their kind, such as `[math letter or digit]`, counted in `unreadable`. Reporting them is the caller's job, as for empty pages. What qualifies for repair, and what doesn't: `docs/decisions/002-fonttools-for-broken-character-maps.md`.
 
 ```python
 def empty_pages(pages: list[Page]) -> list[int]:
@@ -82,7 +86,7 @@ python scripts/show_chunks.py data/<file>.pdf          # summary + every chunk
 python scripts/show_chunks.py data/<file>.pdf --head 5 # summary + first 5 chunks
 ```
 
-Output: the page count, the empty pages (if any), the chunk count and tokens per chunk (min, average, max), then each chunk as `[chunk 3 · page 2 · 487 tokens]` followed by its text.
+Output: the page count, the empty pages (if any), unreadable characters per page (if any), the chunk count and tokens per chunk (min, average, max), then each chunk as `[chunk 3 · page 2 · 487 tokens]` followed by its text.
 
 ## Commands
 
@@ -96,6 +100,8 @@ python scripts/show_chunks.py data/<file>.pdf         # owner review
 Small tests only, with no network and no PDFs on disk:
 
 - **extract:** a fake reader with three pages: text, an empty page, and text with `\r\n`. Checks: three `Page`s numbered 1–3, the empty page kept as `""`, line endings normalized, and `empty_pages` returning `[2]`. The reader is injectable, so no fixture PDF is needed.
+- **extract, broken character maps:** each test writes a tiny PDF and TrueType font (built with fontTools' `FontBuilder`) to pytest's temporary folder, so no binary fixture is committed. Covered: a first half alone, WPS-style shifted second halves, healthy entries kept, a `CIDToGIDMap` stream, collections matched by name, five unrepairable cases that become labels, glyph 0 never used as a character, the six label kinds, one parse per font, a repair that lasts across pages, and the per-PDF parse limit (`config.MAX_FONTS_PARSED_PER_PDF`).
+- **extract, real PDFs:** `tests/test_extract_real_pdfs.py` checks the three owner-chosen PDFs in `data/real-pdfs/` and skips any that are missing. Its docstring gives the download links.
 - **chunking:** a deterministic counter (1 word = 1 token) so sizes are predictable:
   - a short page gives one chunk;
   - a long page gives several chunks, none over `chunk_tokens`;
@@ -110,7 +116,7 @@ Small tests only, with no network and no PDFs on disk:
 
 - **Always:** take every tunable from `config.py`; keep `extract.py` and `chunking.py` free of I/O beyond reading the PDF and loading the tokenizer.
 - **Ask first:** changing the extractor, adding header and footer removal, or changing chunk sizes away from config.
-- **Never:** call the Voyage or Anthropic APIs or touch the database here; commit PDFs (`data/` is git-ignored); use `data/docent_handbook_13-14.pdf` for golden questions, eval baselines, committed fixtures or README examples (its license is unknown, so it's for local testing only).
+- **Never:** call the Voyage or Anthropic APIs or touch the database here; commit PDFs (`data/` is git-ignored); use `data/docent_handbook_13-14.pdf` for golden questions, eval baselines, committed fixtures or README examples (its license is unknown, so it's for local testing only). The same goes for the WPS worksheet (LibreOffice bug 148980) and the PDFBox 5747 file in `data/real-pdfs/`.
 
 ## Success criteria
 
@@ -133,3 +139,4 @@ Small tests only, with no network and no PDFs on disk:
 ## Follow-ups (outside this spec)
 
 - Find 3–4 openly licensed PDFs (CC BY or public domain) before the golden set work starts, and record each one's source and license.
+- Ingest spec: carry each page's label through `Page` and `Chunk`, and add the three unreadable-character warnings. Both were decided 2026-12-05 and are recorded under the PRD's open questions.

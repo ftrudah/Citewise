@@ -1,6 +1,6 @@
 # PRD: Citewise v1
 
-Status: draft for review · Owner: Josh · Last updated: 2026-11-21
+Status: draft for review · Owner: Josh · Last updated: 2026-12-05
 Source plan: [Citewise RAG Pipeline Plan](https://claude.ai/artifact/GTWupi9QKBXvpG4Unib5tm). Setup checklist: `SETUP_NEXT_STEPS (1).md`.
 
 ## Objective
@@ -39,7 +39,7 @@ Rerankers, background workers, AWS and Terraform, file types other than PDF, cha
 | Retrieval | Hybrid in SQL: vector leg + keyword leg (`websearch_to_tsquery` + `ts_rank_cd`, not true BM25), merged with RRF (k = 60). Vector-only is built first. |
 | Citations | Per-request labels S1–S5; the model returns quotes, and code verifies each quote appears in the cited chunk |
 | Evals | Ragas (version pinned later), `claude-sonnet-5-5` judge at temperature 0, golden set in `evals/golden.json` |
-| PDF extraction | `pypdf`; swap only if the extracted text is poor |
+| PDF extraction | `pypdf`, with its `crypto` extra (`cryptography`) so AES-encrypted PDFs open (approved 2026-12-03, `docs/decisions/001-cryptography-for-aes-pdfs.md`) and its `fonts` extra (`fontTools`) to repair character maps that split characters in half (approved 2026-12-05, `docs/decisions/002-fonttools-for-broken-character-maps.md`); swap only if the extracted text is poor |
 | Chunking | `langchain-text-splitters` (`RecursiveCharacterTextSplitter`), run once per page so a chunk never crosses a page break (approved 2026-11-22) |
 | Hosting | Vercel website (decided 2026-11-21). The deployed app only queries the database; it never runs schema SQL. |
 | Schema migrations | Supabase CLI: files in `supabase/migrations/`, applied with `supabase db push --remote` by the owner (to the live project) or by anyone who clones the repo (to their own project). Never applied by the app or by a Vercel build. |
@@ -83,7 +83,7 @@ scripts/          # smoke_test.py and other runnable scripts
 supabase/
   config.toml     # created by `supabase init`
   migrations/     # <timestamp>_<name>.sql, e.g. ..._initial_schema.sql
-docs/             # PRD.md, specs/
+docs/             # PRD.md, specs/, decisions/ (ADRs)
 data/             # PDFs, git-ignored
 ```
 
@@ -123,7 +123,7 @@ def chunk_pages(pages: list[Page]) -> list[Chunk]:
 ## Boundaries
 
 - **Always:** keep `.env.example` in sync with every variable read; keep `owner_id` on every table, filtered by `config.DEV_OWNER_ID` until auth exists; run `pytest` before committing; put schema changes in a `supabase/migrations/` file and query SQL in `retrieve.py`.
-- **Ask first:** adding any dependency beyond anthropic, voyageai, psycopg, pypdf, python-dotenv, pytest and langchain-text-splitters; schema changes; applying SQL to the database (through MCP or otherwise); starting the next setup or build step.
+- **Ask first:** adding any dependency beyond anthropic, voyageai, psycopg, pypdf, cryptography, fonttools, python-dotenv, pytest, langchain-text-splitters and tokenizers; schema changes; applying SQL to the database (through MCP or otherwise); starting the next setup or build step.
 - **Never:** read, print, echo or commit `.env` or any key; write code before the owner says go; call Voyage or Anthropic outside `embeddings.py` and `answer.py`; run DDL that isn't in a migration file; apply migrations from app code or a Vercel build step; reintroduce Tiger Data or Timescale.
 
 ## Success criteria (v1 definition of done)
@@ -151,7 +151,18 @@ def chunk_pages(pages: list[Page]) -> list[Chunk]:
    - **UI:** Vercel runs serverless functions, so a long-running Streamlit server probably doesn't fit. A FastAPI app (API plus served HTML) probably does.
    - **Database connections:** serverless functions usually connect through Supabase's transaction pooler, and psycopg may need prepared statements turned off for that.
    - **Limits:** function request-body size and timeouts may cap PDF upload size and ingestion time.
-2. **Dependency allowlist vs `requirements.txt`.** `langchain-text-splitters` is approved for chunking (2026-11-22). Still undecided: `aiohttp`, `aiolimiter` and `tenacity`, which are pinned but not on the allowlist.
+   - **Compiled packages:** `cryptography` and `cffi` are compiled, and the pinned set needs Python 3.11 or later (`docs/decisions/001-cryptography-for-aes-pdfs.md`). Check that Vercel's Python runtime installs them. `fontTools` adds 23 MB installed and has a pure-Python wheel; check which wheel Vercel picks and how it counts against the function size limit (`docs/decisions/002-fonttools-for-broken-character-maps.md`).
+2. **Dependency allowlist vs `requirements.txt`.** `langchain-text-splitters` (chunking) and `tokenizers` (token counting) were approved 2026-11-22, and `cryptography`, with its dependencies `cffi` and `pycparser`, for AES-encrypted PDFs (2026-12-03), and `fonttools` to repair broken character maps (2026-12-05). Still undecided: `aiohttp`, `aiolimiter` and `tenacity`, which are pinned but not on the allowlist.
 3. Auth approach (Supabase Auth + RLS, or your own login) and Ragas embeddings for Voyage: decided later, per the plan.
 
 Resolved 2026-11-21: schema migrations live in `supabase/migrations/` and are applied with the Supabase CLI (Option B in the MCP spec). This replaces the setup plan's `sql/` directory for schema files.
+
+Resolved 2026-12-05, for the ingest spec to carry out:
+
+- **Unreadable characters** (labels such as `[math letter or digit]`, counted in `Page.unreadable`; `docs/decisions/002-fonttools-for-broken-character-maps.md`) are reported three ways. None of them needs a schema change.
+  1. An upload summary lists them per page, alongside the empty pages.
+  2. A citation whose passage holds a label carries a note saying so.
+  3. The generation prompt tells Claude that a label marks a missing character, so it mustn't guess the character.
+- **Page numbers in citations:** citations show the PDF's own page label, e.g. "iii" or "247", from pypdf's `reader.page_labels`. pypdf returns "1", "2", … for PDFs that define no labels. The physical position is stored too, for opening the PDF at the right page.
+  - This needs a `page_label` column on `chunks`, a migration.
+  - `Page.number`'s comment ("as a reader would cite it") must change when the label is added.

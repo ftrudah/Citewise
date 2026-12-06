@@ -24,6 +24,11 @@ EMBEDDING_DIM = 1024
 GENERATION_MODEL = "claude-haiku-5-5"
 JUDGE_MODEL = "claude-sonnet-5-5"
 
+# PDF extraction. A crafted font program of a few hundred bytes can cost ~1.3 s and ~160 MB to
+# parse, so repairing broken character maps parses at most this many fonts per PDF
+# (docs/decisions/002-fonttools-for-broken-character-maps.md).
+MAX_FONTS_PARSED_PER_PDF = 8
+
 # Chunking and retrieval
 CHUNK_TOKENS = 500
 CHUNK_OVERLAP = 50

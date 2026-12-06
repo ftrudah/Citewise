@@ -7,11 +7,14 @@ anthropic==2.8.0
 anyio==4.16.0
 attrs==26.1.0
 certifi==2026.10.23
+cffi==2.1.1
 charset-normalizer==3.5.2
 click==8.5.1
+cryptography==51.0.1
 distro==1.9.0
 docstring_parser==0.18.0
 filelock==4.2.10
+fonttools==4.69.1
 frozenlist==1.8.0
 fsspec==2026.9.0
 h11==0.16.0
@@ -40,10 +43,11 @@ pluggy==1.7.0
 propcache==0.5.4
 psycopg==3.3.9
 psycopg-binary==3.3.9
+pycparser==3.12
 pydantic==2.14.3
 pydantic_core==2.50.4
 Pygments==2.21.0
-pypdf==7.1.0
+pypdf[crypto,fonts]==7.1.0
 pytest==9.2.0
 python-dotenv==1.2.4
 PyYAML==6.0.3
