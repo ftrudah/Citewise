@@ -52,6 +52,24 @@ Rules:
 - After each push, run `get_advisors` (security and performance) and report the results.
 - The Citewise app itself never uses MCP; it reaches Postgres through `psycopg` and `DATABASE_URL`.
 
+## Chunk review findings (accepted 2026-12-07)
+
+The owner reviewed `python scripts/show_chunks.py data/docent_handbook_13-14.pdf` at the config settings (500 tokens, 50 overlap) and accepted the chunks as they are for v1.
+
+- **Each page fit in one chunk:** 28 chunks for the 28 pages with text, 11–422 tokens. No chunk was cut mid-sentence, and the two empty pages (2 and 29) were reported.
+- **Long pages split at line ends, not paragraphs.** pypdf's plain mode ends every printed line with a newline and never leaves a blank line, so the splitter's paragraph-first rule never fires.
+  - On a page over 500 tokens, some splits will land mid-sentence. A test run at 150 tokens cut 2 of 9 splits that way.
+  - The overlap repeats only whole lines. When the last line is longer than the overlap, the next chunk starts with no overlap at all.
+  - The likely fix is to rejoin wrapped lines before chunking. Judge it on the openly licensed PDFs, whose pages do exceed 500 tokens, using evals. It's an "Ask first" change.
+- **Keep the printed page numbers and section titles in chunk text.** The owner wants them as a possible addition to citations at answer time, e.g. a section name next to the page. Don't strip headers or footers without asking.
+  - Page numbers already have a structured source: the PDF's page labels (PRD, "Page numbers in citations"). The printed "Page N" in the text is a fallback and a cross-check.
+  - Section titles have no structured source in this PDF: it has no bookmarks (`reader.outline` is empty) and no custom page labels. Other PDFs may have bookmarks, so check those first.
+  - pypdf doesn't always put a title first. On four pages of the handbook, the section title comes out at the end of the page's text, so "the first line is the section" isn't safe.
+- **Smaller noise, left alone for now:**
+  - Symbol-font bullets come out as the letter "n", and one arrow glyph is lost.
+  - Forms keep their "________" fill-in lines.
+  - Blank "Notes:" pages become 11–12-token chunks with no content.
+
 ## Commands
 
 - Run tests: `pytest` (config in `pytest.ini`: puts the repo root on `sys.path`, collects `tests/`). Unit tests make no network calls; most use fakes, and some write tiny generated PDFs to pytest's temporary folder. `tests/test_extract_real_pdfs.py` needs three PDFs in git-ignored `data/real-pdfs/` and skips without them (download links in its docstring).
