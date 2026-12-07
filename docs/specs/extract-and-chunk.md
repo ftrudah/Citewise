@@ -1,6 +1,6 @@
 # Spec: PDF extraction and page-aware chunking
 
-Status: approved 2026-11-27 · Last updated: 2026-12-05 · Parent: `docs/PRD.md` (first "After setup" task)
+Status: done 2026-12-07 (approved 2026-11-27) · Last updated: 2026-12-07 · Parent: `docs/PRD.md` (first "After setup" task)
 
 ## Objective
 
@@ -120,16 +120,22 @@ Small tests only, with no network and no PDFs on disk:
 
 ## Success criteria
 
-- [ ] Unit tests for extract and chunking pass with `pytest`, with no network.
-- [ ] `show_chunks.py` runs on a real PDF and every chunk shows one page number.
-- [ ] The owner has reviewed the printed chunks and either accepted the quality or asked for a change.
+- [x] Unit tests for extract and chunking pass with `pytest`, with no network. The full suite has 66 tests. Three of them need the PDFs in `data/real-pdfs/` and skip without them.
+- [x] `show_chunks.py` runs on a real PDF and every chunk shows one page number. On the handbook it found 30 pages, empty pages `[2, 29]`, and 28 chunks of 11–422 tokens, in under a second.
+- [x] The owner has reviewed the printed chunks and either accepted the quality or asked for a change. Accepted 2026-12-07 with no change; findings below and in CLAUDE.md, "Chunk review findings".
+
+## Review (2026-12-07)
+
+- At 500 tokens every page of the handbook fit in one chunk, so splitting and overlap never ran on real text there.
+- A one-off run at 150 tokens and 15 overlap forced splits. They fell at line ends, because no page has a blank line. 2 of the 9 splits checked cut mid-sentence; the overlap repeated the line in the next chunk.
+- Headers, page numbers and section titles stay in the chunk text on purpose. The owner may use them in citations (see Follow-ups).
 
 ## Risks
 
 | Risk | Mitigation |
 |---|---|
-| `pypdf` plain mode often ends every visual line with `\n` and rarely emits `\n\n`, so "paragraph" splitting can degrade to line splitting | The review will show it. If chunks break badly, try `extraction_mode="layout"` or rejoin wrapped lines, but only after asking. |
-| Repeated headers, footers and page numbers end up inside chunks | Out of scope for v1. Note it in review; it may matter for keyword search later. |
+| `pypdf` plain mode often ends every visual line with `\n` and rarely emits `\n\n`, so "paragraph" splitting can degrade to line splitting | Confirmed in review: the handbook's text has no `\n\n` at all. It didn't matter there, because no page went over 500 tokens. Rejoining wrapped lines is a follow-up, and it's "Ask first". |
+| Repeated headers, footers and page numbers end up inside chunks | Confirmed, and kept on purpose (owner, 2026-12-07) as a possible addition to citations. Removing them is "Ask first". |
 | The tokenizer download fails offline | It's needed only on first run, then cached in `~/.cache/huggingface`. Tests never download it. |
 
 ## Resolved questions
@@ -140,3 +146,5 @@ Small tests only, with no network and no PDFs on disk:
 
 - Find 3–4 openly licensed PDFs (CC BY or public domain) before the golden set work starts, and record each one's source and license.
 - Ingest spec: carry each page's label through `Page` and `Chunk`, and add the three unreadable-character warnings. Both were decided 2026-12-05 and are recorded under the PRD's open questions.
+- Rejoin wrapped lines before chunking, so long pages split at paragraphs and sentences. Judge it on the openly licensed PDFs, whose pages go over 500 tokens, using evals.
+- Section titles as an addition to citations, e.g. a section name next to the page label. Use the PDF's bookmarks (`reader.outline`) where they exist; the handbook has none. pypdf sometimes puts a title at the end of the page's text, so "the first line is the section" isn't safe.
