@@ -8,6 +8,7 @@ Citewise answers questions about uploaded PDFs, cites the exact passage behind e
 
 - **Requirements:** `docs/PRD.md`. It's the source of truth for scope, settled decisions, boundaries and success criteria. Read it before planning work.
 - **Feature specs:** `docs/specs/<feature>.md`, one per feature (first: `supabase-mcp.md`).
+- **Decision records (ADRs):** `docs/decisions/NNN-<title>.md`, numbered in order (first: `001-cryptography-for-aes-pdfs.md`).
 - **Setup progress:** `SETUP_NEXT_STEPS (1).md` (local only). Setup is complete (Steps 1–7, 2026-11-22). Next: `extract.py` and `chunking.py`.
 - **Full plan:** https://claude.ai/artifact/GTWupi9QKBXvpG4Unib5tm
 
@@ -16,6 +17,16 @@ Citewise answers questions about uploaded PDFs, cites the exact passage behind e
 - **Spec-driven.** Each feature goes Specify → Plan → Tasks → Implement, and the owner approves each phase before the next starts. Settled decisions in the PRD aren't re-opened.
 - **No code until the owner says go.** Present the step first (what you'll create, any choices), then wait for an explicit yes. One step per approval.
 - **Source-driven** for anything framework- or service-specific (Supabase, MCP, Voyage, Anthropic SDK, Ragas): fetch the official docs page, cite it, and mark anything unverified.
+
+## Skills (run them without being asked)
+
+- Code that uses a framework or service (pypdf, fontTools, Supabase, Voyage, the Anthropic SDK, Ragas): `/source-driven-development` before writing it.
+- New logic or a bug fix: `/test-driven-development`. The tests must fail first, for the right reason.
+- Code that handles untrusted input (uploaded PDFs, model output): `/security-and-hardening`.
+- A new dependency or a decision worth keeping: `/documentation-and-adrs` (ADR in `docs/decisions/`).
+- After each implementation step, before reporting it done: `/code-simplification`, then `/code-review-and-quality`. Fix what they find in the same step.
+- In each step's report, name the skills that ran. Write "n/a" with a reason for any that didn't apply; never skip one silently.
+- These skills run inside an approved step. They don't replace the owner's go-ahead.
 
 ## Environment
 
@@ -43,7 +54,7 @@ Rules:
 
 ## Commands
 
-- Run tests: `pytest` (config in `pytest.ini`: puts the repo root on `sys.path`, collects `tests/`). Unit tests use fakes and make no network calls.
+- Run tests: `pytest` (config in `pytest.ini`: puts the repo root on `sys.path`, collects `tests/`). Unit tests make no network calls; most use fakes, and some write tiny generated PDFs to pytest's temporary folder. `tests/test_extract_real_pdfs.py` needs three PDFs in git-ignored `data/real-pdfs/` and skips without them (download links in its docstring).
 - Run a single test: `pytest tests/test_smoke_test.py::test_name`
 - Check that the database, Voyage and Claude all answer: `python scripts/smoke_test.py`. It makes real API calls (a fraction of a cent), stops at the first failure, and never prints secrets.
 - Check MCP servers: `claude mcp list`
