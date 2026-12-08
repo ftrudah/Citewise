@@ -1,39 +1,57 @@
-# Todo: PDF extraction and page-aware chunking
+# Todo: ingest (hash, embed, store)
 
-Plan: `tasks/plan.md` · Spec: `docs/specs/extract-and-chunk.md` · Previous: `tasks/archive/`
+Plan: `tasks/plan.md` · Spec: `docs/specs/ingest.md` · Previous: `tasks/archive/`
 
-- [x] **T1: `citewise/extract.py`, test-first (Claude)**
-  - Write `tests/test_extract.py` first with a fake reader of three pages: text, empty, and text with `\r\n`. Check: three `Page`s numbered 1–3, the empty page kept as `""`, `\r\n` → `\n`, each page stripped, and `empty_pages(...) == [2]`. Run it and see it fail.
-  - Then write `Page`, `extract_pages(path, reader_factory=...)` and `empty_pages(pages)` as the spec describes. The reader parameter defaults to `pypdf.PdfReader`.
-  - Verify: `pytest tests/test_extract.py` passes with no network.
-  - Files: `tests/test_extract.py`, `citewise/extract.py`
+- [ ] **T1: `page_label` migration (Claude writes it, owner pushes)**
+  - Run `python scripts/smoke_test.py`. Then run a read-only MCP `select count(*) from public.chunks` (approved by hand). If it isn't 0, stop and ask.
+  - Before naming the file, check `git log --all --name-only -- supabase/migrations/` and `list_migrations`, so the timestamp isn't reused.
+  - Write `supabase/migrations/<timestamp>_add_chunks_page_label.sql`: `alter table public.chunks add column page_label text not null;`, with a header comment in the style of the earlier migrations.
+  - Owner: `supabase db push --remote`. Then Claude runs MCP `list_migrations` (it must match the folder) and `get_advisors` (security and performance), and reports both.
+  - Verify: the column exists, from a read-only query on `information_schema.columns`.
+  - Files: `supabase/migrations/<timestamp>_add_chunks_page_label.sql`
 
-- [x] **T2: `citewise/chunking.py`, test-first (Claude)**
-  - Done in 302fea6.
-  - First fix the spec line that says the tokenizer loads from `voyageai/voyage-4`. It's `MongoDB/voyage-4`, derived from `config.EMBEDDING_MODEL`.
-  - Write `tests/test_chunking.py` first, using a 1 word = 1 token counter: short page → one chunk; long page → several chunks, each ≤ `chunk_tokens`; neighbors on one page share overlap text; no chunk spans two pages; `chunk_index` continuous across pages; paragraph breaks preferred; empty pages give no chunks; the tokenizer repo name matches `voyageai.util.HF_ORG`. Run them and see them fail.
-  - Then write `Chunk` and `chunk_pages(...)`: one `RecursiveCharacterTextSplitter` run per page, and a lazily loaded, module-cached Voyage tokenizer as the default `count_tokens`.
-  - Verify: `pytest tests/test_chunking.py` passes with no network, and the full `pytest` still passes.
-  - Files: `docs/specs/extract-and-chunk.md` (one line), `tests/test_chunking.py`, `citewise/chunking.py`
+- [ ] **T2: `Page.label`, test-first (Claude)**
+  - Tests first: `FakeReader` gains `page_labels`. A new test checks that `["i", "ii", "1"]` comes back as each page's `label`. Update the existing `Page(...)` builders in `test_extract.py` and `test_chunking.py`. Run them and see the new test fail.
+  - Then add `label: str` to `Page`, between `number` and `text`, filled from `reader.page_labels[number - 1]`. `number`'s comment becomes "1-based physical position in the PDF".
+  - Verify: the full `pytest` passes with no network. `show_chunks.py` on the handbook gives the same output as before.
+  - Files: `citewise/extract.py`, `tests/test_extract.py`, `tests/test_chunking.py`
 
-- [x] **T3: `scripts/show_chunks.py` (Claude)**
-  - Done in c7db9a5 (PR #1), together with AES-encrypted PDF support and broken character map repair (ADRs 001 and 002).
-  - Takes a PDF path and an optional `--head N`. Prints page count, empty pages, chunk count, min/avg/max tokens, then each chunk as `[chunk N · page P · T tokens]` followed by its text.
-  - Verify: `python scripts/show_chunks.py data/docent_handbook_13-14.pdf --head 5` reports 30 pages, empty pages `[2, 29]`, max tokens ≤ 500, and finishes in a few seconds.
-  - Files: `scripts/show_chunks.py`
+- [ ] **T3: `embeddings.py`, test-first (Claude)**
+  - Tests first (`tests/test_embeddings.py`), with a fake client:
+    - 300 texts go out as 128, 128 and 44, and the vectors come back in order;
+    - every call passes `model`, `input_type="document"`, `output_dimension` and `truncation=False`;
+    - a missing `VOYAGE_API_KEY` raises an error that names the variable without the network;
+    - importing the module creates no client.
+  - Then add `EMBED_BATCH_SIZE = 128` and `EMBED_MAX_ATTEMPTS = 3` to `config.py`, and write `embed_documents(texts, client=None)` with a lazily created, module-cached `voyageai.Client(max_retries=…)`.
+  - Verify: `pytest tests/test_embeddings.py` and then the full `pytest`, with no network.
+  - Files: `citewise/config.py`, `citewise/embeddings.py`, `tests/test_embeddings.py`
 
-- [x] **T4: chunk review (owner)**
-  - Accepted 2026-12-07 with no change. Findings are in CLAUDE.md, "Chunk review findings".
-  - Run `python scripts/show_chunks.py data/docent_handbook_13-14.pdf` and read the output together. Look for: line-level splits where paragraphs should be, header and table-of-contents noise, and chunks that cut mid-sentence.
-  - Acceptance: you accept the quality, or name a change. Any change to the extractor, header removal or chunk sizes is "Ask first" and gets its own approval.
-  - Files: none
+- [ ] **T4: `db.py` + `ingest.py`, test-first (Claude)**
+  - Tests first (`tests/test_ingest.py`), with a fake `store` (in-memory) and a fake `embed`, using tiny PDFs written to pytest's temporary folder:
+    - a new PDF writes one document and N chunks with the right `page`, `page_label` and model;
+    - a rerun gives `already_existed=True` and never calls `embed`;
+    - a PDF with text on no page raises `NoTextError` and touches neither `embed` nor `store`;
+    - when `embed` raises, `store` isn't touched;
+    - when `insert_document` returns `None` (the race), the result is the existing id with no chunks inserted.
+  - Then write `db.py` (`connect`, `find_document`, `insert_document`, `insert_chunks`, with the vector sent as `"[…]"` and cast with `%s::extensions.vector`), and `ingest.py` (`IngestResult`, `NoTextError`, `ingest_pdf`), as the spec describes.
+  - Verify: `pytest tests/test_ingest.py`, then the full `pytest`, with no network. `/security-and-hardening` runs.
+  - Files: `citewise/db.py`, `citewise/ingest.py`, `tests/test_ingest.py`
 
-- [x] **T5: docs (Claude)**
-  - Done 2026-12-07 on branch `worktree-t4-chunk-review-notes`.
-  - CLAUDE.md project state: `extract.py` and `chunking.py` done, the new tests, the `show_chunks.py` command, and next step `ingest.py`. Spec: tick the success criteria and note anything from the review.
-  - Files: `CLAUDE.md`, `docs/specs/extract-and-chunk.md`
+- [ ] **T5: `scripts/ingest.py` + the real run (Claude, owner watches)**
+  - Needs T1 pushed. Write the script: the summary format from the spec, the same file-error handling as `show_chunks.py`, plus `NoTextError` and missing-config errors, each exiting 1 with one line and never printing a secret.
+  - Run `python scripts/smoke_test.py`, then `python scripts/ingest.py data/docent_handbook_13-14.pdf` twice.
+  - Check with a read-only MCP query: 1 document, 28 chunks, `page_label` "1" to "30" except 2 and 29, `vector_dims(embedding) = 1024`, and `embedding_model = 'voyage-4'`.
+  - Verify: the first run prints "new" with 28 chunks; the second prints "already ingested", and the counts don't change.
+  - Files: `scripts/ingest.py`
 
-- [ ] **T6: commit (Claude, after you say go)**
-  - Code went in through PR #1. The docs are on branch `worktree-t4-chunk-review-notes`; this closes when you merge it.
-  - Stage the code, tests, script, `docs/`, `tasks/` (including `tasks/archive/`) and `CLAUDE.md`. Confirm no PDFs, `.env` or `__pycache__` are staged. Show you the list first.
+- [ ] **T6: docs (Claude)**
+  - PRD: the `ingest_pdf` return value, where SQL lives (lines 77 and 125, and drop the stale "outside sql/"), the ingest command under "Commands", and the 2026-12-05 items marked done.
+  - Plan (`Citewise RAG Pipeline Plan.md`): reword lines 65 and 127; add `page_label` to the data model; replace the step-3 sizing with the real numbers. Ask whether to also update the claude.ai artifact copy.
+  - CLAUDE.md: "Project state" and "Commands". Tick the spec's success criteria.
+  - Point the owner to the "text on no page" code: the `NoTextError` raise in `ingest.py`, its test, and the script's message (owner request, 2026-12-08).
+  - Files: `docs/PRD.md`, `Citewise RAG Pipeline Plan.md`, `CLAUDE.md`, `docs/specs/ingest.md`
+
+- [ ] **T7: ship (Claude, after you say go)**
+  - `/blast-radius`. Show the staged list first: no PDFs, `.env` or `__pycache__`. Then no-mistakes with `--skip ci` → PR → owner merges.
+  - Local `main`'s `e854310` isn't on `origin` yet, and this branch carries it. Mention that in the PR.
   - Files: none

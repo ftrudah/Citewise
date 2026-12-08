@@ -1,48 +1,57 @@
-# Plan: PDF extraction and page-aware chunking
+# Plan: ingest (hash, embed, store)
 
-Spec: `docs/specs/extract-and-chunk.md` (approved 2026-11-27). Task list: `tasks/todo.md`. Previous plans are in `tasks/archive/`.
+Spec: `docs/specs/ingest.md` (approved 2026-12-08). Task list: `tasks/todo.md`. Previous plans are in `tasks/archive/`.
 
-## Starting point (verified 2026-11-27)
+## Starting point (verified 2026-12-08)
 
-- `citewise/extract.py` and `citewise/chunking.py` are empty files. `tests/` has only `test_smoke_test.py`.
-- `config.py` already has `CHUNK_TOKENS = 500`, `CHUNK_OVERLAP = 50` and `EMBEDDING_MODEL = "voyage-4"`.
-- `pypdf` 7.1.0, `langchain-text-splitters` 1.1.3 and `tokenizers` 0.23.3 are pinned in `requirements.txt` and import cleanly in `.venv`.
-- The tokenizer is already cached locally as `models--MongoDB--voyage-4`.
-- The review PDF is `data/docent_handbook_13-14.pdf`: 30 pages, pages 2 and 29 have no text. It's git-ignored and for local testing only.
-- **Spec correction needed:** the spec says the tokenizer loads from `voyageai/voyage-4`. The installed `voyageai` 0.6.0 client actually loads `f"{HF_ORG}/{model}"` with `HF_ORG = "MongoDB"` (`voyageai/util.py:16`, `_base.py:226`). The code should derive the repo the same way (`MongoDB/<EMBEDDING_MODEL>`). T2 fixes the spec line before writing the code.
+- `citewise/db.py`, `embeddings.py` and `ingest.py` are empty files. `scripts/` has `smoke_test.py` and `show_chunks.py`.
+- `Page(...)` is built in `citewise/extract.py`, `tests/test_extract.py` (`FakeReader` has `.pages` but no `page_labels`) and `tests/test_chunking.py`. All three need the new `label`.
+- `voyageai` 0.6.0 and `psycopg` 3.3.9 (with `psycopg-binary`) are pinned and installed. Neither is a new dependency.
+- pypdf 7.1.0's `reader.page_labels` is a `list[str]`, one entry per page: "1" to "30" for the handbook.
+- `.env.example` already lists `DATABASE_URL` and `VOYAGE_API_KEY`, so no new variables are needed.
+- The live schema has three migrations. `chunks` has no `page_label` yet, and we believe it's empty; T1 confirms that.
+- Local `main` is one commit ahead of `origin/main` (`e854310`, which closed out extract-and-chunk). This branch is based on it.
 
 ## Components and order
 
 ```
-T1 extract.py (test-first) ──> T2 chunking.py (test-first) ──> T3 show_chunks.py ──> T4 owner review ──> T5 docs ──> T6 commit
+T1 migration (page_label) ─────────────────────────┐
+T2 extract.py: Page.label ──┐                      │
+T3 embeddings.py ───────────┼──> T4 db.py + ingest.py ──> T5 scripts/ingest.py + real run ──> T6 docs ──> T7 ship
 ```
 
-The tasks run in order. `chunking.py` imports `Page` from `extract.py`, and the script uses both. T4 is yours: you read the printed chunks and decide whether they're good enough.
+- T1, T2 and T3 don't depend on each other. T1 goes first because it waits on you (an MCP approval and `supabase db push --remote`), so it can run while T2 and T3 are built.
+- T4 needs T2 (`Page.label`) and T3 (the `embed` signature). Its tests use fakes, so it doesn't need T1.
+- T5 is the first task that touches Voyage and the database for real, so it needs T1 pushed.
+- The riskiest unknown, the text-literal vector cast `%s::extensions.vector`, can only be checked in T5. T5 is kept small so a failure there is cheap to fix.
 
-Each code task follows red → green → refactor: write the tests from the spec, see them fail, then write the code until they pass.
+Each code task (T2 to T5) goes red → green → refactor: tests from the spec first, see them fail, then the smallest code that passes. One task per "go".
+
+## Review per task (CLAUDE.md "How we work")
+
+After each code task, before committing: `/code-simplification`, then `/code-review-and-quality`, fixing what they find in the same task. `/security-and-hardening` runs on T4 and T5 (PDF bytes and chunk text are untrusted, and the database is written to). `/blast-radius` runs before each commit. The report names each skill that ran, with "n/a" and a reason for any that didn't.
 
 ## Verification checkpoints
 
 | After | Check | Pass |
 |---|---|---|
-| T1 | `pytest tests/test_extract.py` | All pass, no network, no PDF on disk |
-| T2 | `pytest tests/test_chunking.py` and then the full `pytest` | All pass, no network; the smoke-test tests still pass |
-| T3 | `python scripts/show_chunks.py data/docent_handbook_13-14.pdf --head 5` | Prints 30 pages, empty pages `[2, 29]`, a chunk count, min/avg/max tokens, and chunks tagged `[chunk N · page P · T tokens]` with max ≤ 500 |
-| T4 | Owner reads the full output | Accepted, or a specific change requested (that change goes through "Ask first") |
-| T5 | CLAUDE.md and spec are current | Project state names the new modules, tests and command; spec success criteria ticked |
-| T6 | `git status`, staged files | No PDFs, `.env` or `__pycache__` staged |
+| T1 | `list_migrations` and `get_advisors` (MCP, read-only) | The migration list matches `supabase/migrations/`; no new advisor findings |
+| T2 + T3 | `pytest` | All pass with no network |
+| T4 | `pytest tests/test_ingest.py`, then the full `pytest` | All pass with no network |
+| T5 | `scripts/smoke_test.py`, then two runs of `scripts/ingest.py` on the handbook, then a read-only MCP query | 1 document and 28 chunks, labels "1" to "30", `vector_dims = 1024`; the second run says "already ingested" and the counts don't change |
+| T6 | Re-read the docs | The PRD, the plan and CLAUDE.md match the code; the spec's success criteria are ticked |
 
 ## Risks and mitigations
 
-| Risk | Mitigation |
-|---|---|
-| pypdf plain mode ends each visual line with `\n` and rarely emits `\n\n`, so chunks split on lines, not paragraphs | T4 will show it. If it's bad, propose `extraction_mode="layout"` or rejoining wrapped lines, and ask before changing. |
-| Repeated headers ("Page 3 Page 3") and the table of contents dots end up in chunks | Out of scope for v1 (spec). Note how much noise there is in T4 for later keyword-search work. |
-| The splitter calls `length_function` many times, and the real tokenizer is slower than word counting | The tokenizer loads once and is cached in the module. Check that the 30-page PDF chunks in a few seconds in T3. |
-| A fake reader doesn't match `pypdf`'s real API, so tests pass but real use fails | The injectable reader only uses `.pages` and `page.extract_text()`, which match pypdf 7.1.0. T3 runs the real reader on a real PDF. |
-| Tests accidentally download the tokenizer | Tests always pass their own `count_tokens`. The module loads the tokenizer lazily, not on import. |
-| Wrong tokenizer repo name | Use `MongoDB/<EMBEDDING_MODEL>`, as the client does. A T2 unit test checks that the repo name equals `f"{voyageai.util.HF_ORG}/{config.EMBEDDING_MODEL}"`, so a client upgrade that moves the repo fails the test. No network needed. |
+| Risk | Impact | Mitigation |
+|---|---|---|
+| The text-literal vector cast fails with psycopg 3 | Med | T5 shows it at once, and nothing is written (one transaction). The fallback is the `pgvector` package, which is "Ask first". |
+| `chunks` isn't empty, so `not null` fails | Low | T1 counts rows first and stops to ask if it isn't 0 |
+| The free-plan project is paused | Low | Run the smoke test before T1's MCP call and before T5; you unpause it in the dashboard |
+| A test calls Voyage or the database by accident | Med | `embed` and `store` are injectable, and the Voyage client is created lazily, never on import |
+| Adding `label` before `text` breaks positional `Page(...)` calls | Low | All the calls found use keywords; T2 runs the full `pytest` |
+| `voyageai`'s `max_retries` really counts attempts | Low | It's named `EMBED_MAX_ATTEMPTS` in config, and a comment cites `client.py` |
 
 ## Out of scope
 
-Hashing, embedding, database writes (`ingest.py`, the next spec), header and footer removal, golden questions, and any other PDF.
+`embed_query`, retrieval and its indexes, the citation note and the prompt rule for unreadable characters, section titles, rejoining wrapped lines, upload limits and the API, and re-embedding after a model change.

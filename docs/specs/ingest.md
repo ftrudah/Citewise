@@ -1,6 +1,6 @@
 # Spec: ingest (hash, embed, store)
 
-Status: draft for review · Last updated: 2026-12-08 · Parent: `docs/PRD.md` · Previous: `docs/specs/extract-and-chunk.md`
+Status: approved 2026-12-08 · Last updated: 2026-12-08 · Parent: `docs/PRD.md` · Previous: `docs/specs/extract-and-chunk.md`
 
 ## Objective
 
@@ -31,6 +31,8 @@ Settled in the 2026-12-08 interview (owner-approved), unless marked as coming fr
 | Voyage retries | The client's own `max_retries`, with no direct `tenacity` dependency (see "Source notes") |
 | Order | Embed everything first, then open one transaction for the document row and all chunks (plan step 5) |
 | Text on no page | Refuse with `NoTextError`. A partly empty PDF ingests and lists its empty pages (PRD; plan step 2). |
+| Rerun summary | Only the id and "already ingested; nothing embedded", no page or chunk counts (approved with the spec) |
+| Testing `db.py` | No unit tests: the real run in T5 plus a read-only MCP query check it (approved with the spec) |
 | Unreadable characters | Ingest only reports them in the upload summary. The citation note and the prompt rule belong to `answer.py` (PRD, resolved 2026-12-05). |
 
 ## Design
