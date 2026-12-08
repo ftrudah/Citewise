@@ -49,7 +49,8 @@ class Page:
 ```
 
 - `extract_pages` reads `reader.page_labels[number - 1]`. pypdf 7.1.0 returns a `list[str]` with one entry per page (checked on the handbook: 30 labels, starting "1", "2", "3").
-- `label` sits before `text`, so the existing keyword-built `Page(...)` calls in the tests need a label added. The fake readers in `tests/test_extract.py` gain a `page_labels` list.
+- `label` sits before `text` with no default, so a missing label is an error rather than a silent `""`. Every `Page(...)` call in the tests gets a label, both the keyword ones and the positional ones (`Page(1, "1", "a")`). The fake readers in `tests/test_extract.py` gain a `page_labels` list.
+- `page_labels` is read once and zipped with `strict=True`: pypdf rebuilds the list on every access, and a list of the wrong length raises an error instead of dropping pages.
 
 ### `citewise/embeddings.py` (new; the only Voyage caller)
 

@@ -14,7 +14,8 @@ from citewise import config
 
 @dataclass(frozen=True)
 class Page:
-    number: int  # 1-based, as a reader would cite it
+    number: int  # 1-based physical position in the PDF, for opening it at the right page
+    label: str  # the PDF's own page label ("iii", "247"), as a reader would cite it
     text: str  # "" when the page has no extractable text
     unreadable: int = 0  # characters the PDF gives only half of; `text` shows a label for each
 
@@ -23,7 +24,8 @@ def extract_pages(path: str | Path, reader_factory=PdfReader) -> list[Page]:
     """One Page per PDF page, in order. Never skips a page.
 
     `reader_factory(path)` must return an object with `.pages`, each page having
-    `.extract_text(**kwargs) -> str` (pypdf 7.1.0's PdfReader by default).
+    `.extract_text(**kwargs) -> str`, and `.page_labels`, one string per page (pypdf 7.1.0's
+    PdfReader by default).
 
     Some PDFs map a glyph to half of a two-part (UTF-16 surrogate) character, which the
     tokenizer rejects. Those pages are repaired from the embedded font's own character table
@@ -32,13 +34,16 @@ def extract_pages(path: str | Path, reader_factory=PdfReader) -> list[Page]:
     """
     reader = reader_factory(path)
     parsed: set[int] = set()  # fonts already given to fontTools, by id()
+    # Read once: pypdf rebuilds the whole list on every access. It gives "1", "2", … when the
+    # PDF defines no labels.
+    labels = reader.page_labels
     pages = []
-    for number, page in enumerate(reader.pages, start=1):
+    for number, (page, label) in enumerate(zip(reader.pages, labels, strict=True), start=1):
         text = page.extract_text(extraction_mode="plain")
         if _HALF.search(text) and _repair_fonts(page, parsed):
             text = page.extract_text(extraction_mode="plain")
         text, unreadable = _HALF.subn(lambda match: _label(match.group()), text)
-        pages.append(Page(number=number, text=_normalize(text), unreadable=unreadable))
+        pages.append(Page(number=number, label=label, text=_normalize(text), unreadable=unreadable))
     return pages
 
 

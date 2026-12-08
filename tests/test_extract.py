@@ -27,8 +27,10 @@ class FakePage:
 
 
 class FakeReader:
-    def __init__(self, texts):
+    def __init__(self, texts, labels=None):
         self.pages = [FakePage(t) for t in texts]
+        # pypdf gives "1", "2", … when a PDF defines no page labels.
+        self.page_labels = labels or [str(n) for n in range(1, len(texts) + 1)]
 
 
 THREE_PAGES = [
@@ -38,8 +40,8 @@ THREE_PAGES = [
 ]
 
 
-def make_factory(texts, opened=None):
-    reader = FakeReader(texts)
+def make_factory(texts, opened=None, labels=None):
+    reader = FakeReader(texts, labels)
 
     def factory(path):
         if opened is not None:
@@ -58,6 +60,21 @@ def test_returns_one_page_per_pdf_page_numbered_from_1():
     assert all(isinstance(p, Page) for p in pages)
 
 
+def test_each_page_carries_the_pdfs_own_page_label():
+    factory, _ = make_factory(THREE_PAGES, labels=["i", "ii", "1"])
+
+    pages = extract_pages("doc.pdf", reader_factory=factory)
+
+    assert [(p.number, p.label) for p in pages] == [(1, "i"), (2, "ii"), (3, "1")]
+
+
+def test_label_count_not_matching_page_count_raises_instead_of_dropping_pages():
+    factory, _ = make_factory(THREE_PAGES, labels=["1", "2"])
+
+    with pytest.raises(ValueError):
+        extract_pages("doc.pdf", reader_factory=factory)
+
+
 def test_strips_each_page_and_keeps_paragraph_breaks():
     factory, _ = make_factory(THREE_PAGES)
 
@@ -71,7 +88,7 @@ def test_empty_page_is_kept_as_empty_string():
 
     pages = extract_pages("doc.pdf", reader_factory=factory)
 
-    assert pages[1] == Page(number=2, text="")
+    assert pages[1] == Page(number=2, label="2", text="")
 
 
 def test_crlf_becomes_lf():
@@ -92,7 +109,7 @@ def test_empty_pages_lists_page_numbers_without_text():
 
 
 def test_empty_pages_is_empty_when_every_page_has_text():
-    assert empty_pages([Page(1, "a"), Page(2, "b")]) == []
+    assert empty_pages([Page(1, "1", "a"), Page(2, "2", "b")]) == []
 
 
 def test_calls_extract_text_in_plain_mode():
@@ -121,7 +138,7 @@ def test_pdf_with_no_pages_gives_empty_list():
 
 
 def test_page_is_frozen():
-    page = Page(1, "text")
+    page = Page(1, "1", "text")
 
     with pytest.raises(FrozenInstanceError):
         page.text = "changed"
@@ -145,7 +162,7 @@ def test_reads_aes_encrypted_pdf_with_empty_password(algorithm, tmp_path):
     path = tmp_path / "aes.pdf"
     writer.write(path)
 
-    assert extract_pages(path) == [Page(number=1, text="")]
+    assert extract_pages(path) == [Page(number=1, label="1", text="")]
 
 
 # --- Broken ToUnicode maps (code-review finding 4; docs/decisions/002-…) -----------------
@@ -248,7 +265,7 @@ LABEL = "[math letter or digit]"
 def test_first_half_is_repaired_from_the_embedded_font(tmp_path):
     pdf = write_pdf(tmp_path / "a.pdf", "0001", FIRST_HALF_ONLY, truetype({0x1D465: "x"}))
 
-    assert extract_pages(pdf) == [Page(number=1, text=MATH_X)]
+    assert extract_pages(pdf) == [Page(number=1, label="1", text=MATH_X)]
 
 
 def test_shifted_second_halves_are_repaired_like_the_wps_pdf(tmp_path):
@@ -257,7 +274,7 @@ def test_shifted_second_halves_are_repaired_like_the_wps_pdf(tmp_path):
     cmap = to_unicode("<0001> <D835>", "<0002> <DC34>")
     pdf = write_pdf(tmp_path / "a.pdf", "00010002", cmap, truetype({0x1D434: "A", 0x1D435: "B"}))
 
-    assert extract_pages(pdf) == [Page(number=1, text=MATH_A + MATH_B)]
+    assert extract_pages(pdf) == [Page(number=1, label="1", text=MATH_A + MATH_B)]
 
 
 def test_healthy_entries_are_kept_even_when_the_font_disagrees(tmp_path):
@@ -265,7 +282,7 @@ def test_healthy_entries_are_kept_even_when_the_font_disagrees(tmp_path):
     cmap = to_unicode("<0001> <D835>", "<0002> <D835DC65>")
     pdf = write_pdf(tmp_path / "a.pdf", "00010002", cmap, truetype({0x1D434: "A", 0x1D400: "g"}))
 
-    assert extract_pages(pdf) == [Page(number=1, text=MATH_A + MATH_X)]
+    assert extract_pages(pdf) == [Page(number=1, label="1", text=MATH_A + MATH_X)]
 
 
 def test_cid_to_gid_map_stream_picks_the_glyph(tmp_path):
@@ -273,21 +290,21 @@ def test_cid_to_gid_map_stream_picks_the_glyph(tmp_path):
     program = truetype({0x1D434: "A", 0x1D465: "x"})
     pdf = write_pdf(tmp_path / "a.pdf", "0001", FIRST_HALF_ONLY, program, b"\x00\x00\x00\x02")
 
-    assert extract_pages(pdf) == [Page(number=1, text=MATH_X)]
+    assert extract_pages(pdf) == [Page(number=1, label="1", text=MATH_X)]
 
 
 def test_collection_member_is_matched_by_name_without_subset_tag(tmp_path):
     program = collection(truetype({0x1D400: "g"}, "Other"), truetype({0x1D465: "g"}, "TestMath"))
     pdf = write_pdf(tmp_path / "a.pdf", "0001", FIRST_HALF_ONLY, program)
 
-    assert extract_pages(pdf) == [Page(number=1, text=MATH_X)]
+    assert extract_pages(pdf) == [Page(number=1, label="1", text=MATH_X)]
 
 
 def test_single_font_program_is_used_whatever_its_name(tmp_path):
     # Subset fonts often have no name table, so only collections are matched by name.
     pdf = write_pdf(tmp_path / "a.pdf", "0001", FIRST_HALF_ONLY, truetype({0x1D465: "x"}, "Unrelated"))
 
-    assert extract_pages(pdf) == [Page(number=1, text=MATH_X)]
+    assert extract_pages(pdf) == [Page(number=1, label="1", text=MATH_X)]
 
 
 @pytest.mark.parametrize(
@@ -304,7 +321,7 @@ def test_single_font_program_is_used_whatever_its_name(tmp_path):
 def test_unrepairable_halves_become_labels(program, tmp_path):
     pdf = write_pdf(tmp_path / "a.pdf", "0001", FIRST_HALF_ONLY, program)
 
-    assert extract_pages(pdf) == [Page(number=1, text=LABEL, unreadable=1)]
+    assert extract_pages(pdf) == [Page(number=1, label="1", text=LABEL, unreadable=1)]
 
 
 @pytest.mark.parametrize(
@@ -322,7 +339,7 @@ def test_leftover_half_gets_a_label_naming_its_kind(half, label):
     factory, _ = make_factory([f"a{half}b{half}"])
 
     assert extract_pages("doc.pdf", reader_factory=factory) == [
-        Page(number=1, text=f"a{label}b{label}", unreadable=2)
+        Page(number=1, label="1", text=f"a{label}b{label}", unreadable=2)
     ]
 
 
@@ -355,7 +372,7 @@ def test_glyph_0_is_never_taken_as_a_character(codes, cmap, cid_to_gid, tmp_path
     # fontTools leaves unencoded, so neither path may turn glyph 0 into a character.
     pdf = write_pdf(tmp_path / "a.pdf", codes, cmap, truetype({0x1D465: ".notdef"}), cid_to_gid)
 
-    assert extract_pages(pdf) == [Page(number=1, text=LABEL, unreadable=1)]
+    assert extract_pages(pdf) == [Page(number=1, label="1", text=LABEL, unreadable=1)]
 
 
 def test_repaired_font_stays_repaired_on_later_pages(tmp_path, monkeypatch):
@@ -368,7 +385,7 @@ def test_repaired_font_stays_repaired_on_later_pages(tmp_path, monkeypatch):
     monkeypatch.setattr(citewise.extract, "TTFont", counting_ttfont)
     pdf = write_pdf(tmp_path / "a.pdf", "0001", FIRST_HALF_ONLY, truetype({0x1D465: "x"}), pages=2)
 
-    assert extract_pages(pdf) == [Page(number=1, text=MATH_X), Page(number=2, text=MATH_X)]
+    assert extract_pages(pdf) == [Page(number=1, label="1", text=MATH_X), Page(number=2, label="2", text=MATH_X)]
     assert len(calls) == 1
 
 
@@ -377,8 +394,8 @@ def test_font_parse_limit_leaves_labels(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "MAX_FONTS_PARSED_PER_PDF", 0)
     pdf = write_pdf(tmp_path / "a.pdf", "0001", FIRST_HALF_ONLY, truetype({0x1D465: "x"}))
 
-    assert extract_pages(pdf) == [Page(number=1, text=LABEL, unreadable=1)]
+    assert extract_pages(pdf) == [Page(number=1, label="1", text=LABEL, unreadable=1)]
 
 
 def test_unreadable_defaults_to_zero():
-    assert Page(1, "a").unreadable == 0
+    assert Page(1, "1", "a").unreadable == 0

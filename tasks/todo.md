@@ -11,7 +11,7 @@ Plan: `tasks/plan.md` · Spec: `docs/specs/ingest.md` · Previous: `tasks/archiv
   - Status 2026-12-08: `20261208071412_add_chunks_page_label.sql` is written (6a63253) and pushed; it's recorded remotely, and the column is `text not null`. The pre-checks ran through read-only psycopg because this session had no Supabase MCP. `get_advisors`, run from a `~/Citewise` session: no new findings. It still shows the two known `rls_auto_enable` WARNs (lints 0028 and 0029, deferred since `tasks/archive/supabase-mcp-plan.md`), lint 0008 for no policies yet (intended), and lint 0005 for the unused owner index (expected).
   - Files: `supabase/migrations/20261208071412_add_chunks_page_label.sql`
 
-- [ ] **T2: `Page.label`, test-first (Claude)**
+- [x] **T2: `Page.label`, test-first (Claude)**
   - Tests first: `FakeReader` gains `page_labels`. A new test checks that `["i", "ii", "1"]` comes back as each page's `label`. Update the existing `Page(...)` builders in `test_extract.py` and `test_chunking.py`. Run them and see the new test fail.
   - Then add `label: str` to `Page`, between `number` and `text`, filled from `reader.page_labels[number - 1]`. `number`'s comment becomes "1-based physical position in the PDF".
   - Verify: the full `pytest` passes with no network. `show_chunks.py` on the handbook gives the same output as before.

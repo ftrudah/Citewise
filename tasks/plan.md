@@ -49,7 +49,8 @@ After each code task, before committing: `/code-simplification`, then `/code-rev
 | `chunks` isn't empty, so `not null` fails | Low | T1 counts rows first and stops to ask if it isn't 0 |
 | The free-plan project is paused | Low | Run the smoke test before T1's MCP call and before T5; you unpause it in the dashboard |
 | A test calls Voyage or the database by accident | Med | `embed` and `store` are injectable, and the Voyage client is created lazily, never on import |
-| Adding `label` before `text` breaks positional `Page(...)` calls | Low | All the calls found use keywords; T2 runs the full `pytest` |
+| Adding `label` before `text` breaks positional `Page(...)` calls | Low | About 20 test calls, positional and keyword, were updated in T2; the full `pytest` passes |
+| A page label is untrusted PDF text (control characters, length) | Med | T5 escapes it when printing, as `show_chunks.py` does; T4's security pass checks how it's stored |
 | `voyageai`'s `max_retries` really counts attempts | Low | It's named `EMBED_MAX_ATTEMPTS` in config, and a comment cites `client.py` |
 
 ## Out of scope
