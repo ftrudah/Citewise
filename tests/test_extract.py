@@ -75,6 +75,42 @@ def test_label_count_not_matching_page_count_raises_instead_of_dropping_pages():
         extract_pages("doc.pdf", reader_factory=factory)
 
 
+class SelfLoopLabelsReader:
+    def __init__(self, texts):
+        self.pages = [FakePage(t) for t in texts]
+
+    @property
+    def page_labels(self):
+        # What pypdf 7.1.0 raises for a /PageLabels /Kids tree whose kid is its own kid.
+        raise NotImplementedError("Too deep nesting is not supported.")
+
+
+def test_unreadable_label_tree_falls_back_to_page_positions_instead_of_refusing_the_pdf():
+    reader = SelfLoopLabelsReader(THREE_PAGES)
+
+    pages = extract_pages("doc.pdf", reader_factory=lambda path: reader)
+
+    assert [p.label for p in pages] == ["1", "2", "3"]
+    assert pages[0].text == "First page.\n\nSecond paragraph."
+
+
+def test_nul_is_removed_from_labels_because_postgres_text_rejects_it():
+    factory, _ = make_factory(THREE_PAGES, labels=["A\x00-1", "ii", "\x00"])
+
+    pages = extract_pages("doc.pdf", reader_factory=factory)
+
+    assert [p.label for p in pages] == ["A-1", "ii", ""]
+
+
+def test_empty_label_is_kept_for_answer_time_fallback():
+    # The PDF spec allows a label with no style and no prefix. answer.py shows the physical page then.
+    factory, _ = make_factory(THREE_PAGES, labels=["", "Cover", "Cover"])
+
+    pages = extract_pages("doc.pdf", reader_factory=factory)
+
+    assert [p.label for p in pages] == ["", "Cover", "Cover"]
+
+
 def test_strips_each_page_and_keeps_paragraph_breaks():
     factory, _ = make_factory(THREE_PAGES)
 

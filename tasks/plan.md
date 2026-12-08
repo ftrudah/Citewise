@@ -51,6 +51,7 @@ After each code task, before committing: `/code-simplification`, then `/code-rev
 | A test calls Voyage or the database by accident | Med | `embed` and `store` are injectable, and the Voyage client is created lazily, never on import |
 | Adding `label` before `text` breaks positional `Page(...)` calls | Low | About 20 test calls, positional and keyword, were updated in T2; the full `pytest` passes |
 | A page label is untrusted PDF text (control characters, length) | Med | T5 escapes it when printing, as `show_chunks.py` does; T4's security pass checks how it's stored |
+| A NUL in **chunk text** fails the insert (`psycopg.DataError`), as it does for labels | Med | Unproven for text: no probe built a font mapping to U+0000. T4's security pass checks it and strips NUL from content if it can occur |
 | `voyageai`'s `max_retries` really counts attempts | Low | It's named `EMBED_MAX_ATTEMPTS` in config, and a comment cites `client.py` |
 
 ## Out of scope

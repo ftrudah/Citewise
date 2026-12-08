@@ -33,6 +33,7 @@ Settled in the 2026-12-08 interview (owner-approved), unless marked as coming fr
 | Text on no page | Refuse with `NoTextError`. A partly empty PDF ingests and lists its empty pages (PRD; plan step 2). |
 | Rerun summary | Only the id and "already ingested; nothing embedded", no page or chunk counts (approved with the spec) |
 | Testing `db.py` | No unit tests: the real run in T5 plus a read-only MCP query check it (approved with the spec) |
+| Untrusted page labels | From the `/blast-radius` review of T2 (2026-12-08): a label tree pypdf can't walk (a self-referencing `/Kids`) falls back to "1", "2", … instead of refusing the PDF; NUL is removed from labels (Postgres `text` rejects it); an **empty label is kept**, and `answer.py` shows the physical page at display time (owner's choice). Control characters stay, and the script escapes them when printing. |
 | Unreadable characters | Ingest only reports them in the upload summary. The citation note and the prompt rule belong to `answer.py` (PRD, resolved 2026-12-05). |
 
 ## Design
@@ -194,6 +195,7 @@ supabase db push --remote                                                     # 
 ## Out of scope
 
 - The citation note and the prompt rule for unreadable characters (`answer.py`).
+- Showing the physical page when a page label is empty (`answer.py`, decided 2026-12-08).
 - Vector and full-text indexes (`retrieve.py`).
 - Section titles from bookmarks.
 - Rejoining wrapped lines.

@@ -34,9 +34,7 @@ def extract_pages(path: str | Path, reader_factory=PdfReader) -> list[Page]:
     """
     reader = reader_factory(path)
     parsed: set[int] = set()  # fonts already given to fontTools, by id()
-    # Read once: pypdf rebuilds the whole list on every access. It gives "1", "2", … when the
-    # PDF defines no labels.
-    labels = reader.page_labels
+    labels = _page_labels(reader)
     pages = []
     for number, (page, label) in enumerate(zip(reader.pages, labels, strict=True), start=1):
         text = page.extract_text(extraction_mode="plain")
@@ -45,6 +43,21 @@ def extract_pages(path: str | Path, reader_factory=PdfReader) -> list[Page]:
         text, unreadable = _HALF.subn(lambda match: _label(match.group()), text)
         pages.append(Page(number=number, label=label, text=_normalize(text), unreadable=unreadable))
     return pages
+
+
+def _page_labels(reader) -> list[str]:
+    """The PDF's own page labels, one per page. pypdf gives "1", "2", … when none are defined.
+
+    Read once: pypdf rebuilds the whole list on every access. Labels come from the untrusted PDF,
+    so NUL is removed (Postgres text rejects it). An empty label is kept; answer.py shows the
+    physical page instead. A label tree pypdf can't walk falls back to page positions rather
+    than refusing a PDF whose text is fine.
+    """
+    try:
+        labels = reader.page_labels
+    except NotImplementedError:  # pypdf 7.1.0, for a /Kids tree nested 100 deep, e.g. a self-loop
+        return [str(n) for n in range(1, len(reader.pages) + 1)]
+    return [label.replace("\x00", "") for label in labels]
 
 
 def empty_pages(pages: list[Page]) -> list[int]:
