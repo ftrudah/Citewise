@@ -2,13 +2,13 @@
 
 Plan: `tasks/plan.md` · Spec: `docs/specs/ingest.md` · Previous: `tasks/archive/`
 
-- [ ] **T1: `page_label` migration (Claude writes it, owner pushes)**
+- [x] **T1: `page_label` migration (Claude writes it, owner pushes)**
   - Run `python scripts/smoke_test.py`. Then run a read-only MCP `select count(*) from public.chunks` (approved by hand). If it isn't 0, stop and ask.
   - Before naming the file, check `git log --all --name-only -- supabase/migrations/` and `list_migrations`, so the timestamp isn't reused.
   - Write `supabase/migrations/<timestamp>_add_chunks_page_label.sql`: `alter table public.chunks add column page_label text not null;`, with a header comment in the style of the earlier migrations.
   - Owner: `supabase db push --remote`. Then Claude runs MCP `list_migrations` (it must match the folder) and `get_advisors` (security and performance), and reports both.
   - Verify: the column exists, from a read-only query on `information_schema.columns`.
-  - Status 2026-12-08: `20261208071412_add_chunks_page_label.sql` is written (6a63253) and pushed; it's recorded remotely, and the column is `text not null`. The pre-checks ran through read-only psycopg because this session had no Supabase MCP. Waiting on: `get_advisors`, from a session in `~/Citewise`.
+  - Status 2026-12-08: `20261208071412_add_chunks_page_label.sql` is written (6a63253) and pushed; it's recorded remotely, and the column is `text not null`. The pre-checks ran through read-only psycopg because this session had no Supabase MCP. `get_advisors`, run from a `~/Citewise` session: no new findings. It still shows the two known `rls_auto_enable` WARNs (lints 0028 and 0029, deferred since `tasks/archive/supabase-mcp-plan.md`), lint 0008 for no policies yet (intended), and lint 0005 for the unused owner index (expected).
   - Files: `supabase/migrations/20261208071412_add_chunks_page_label.sql`
 
 - [ ] **T2: `Page.label`, test-first (Claude)**
