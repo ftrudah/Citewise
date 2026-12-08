@@ -33,6 +33,7 @@ Settled in the 2026-12-08 interview (owner-approved), unless marked as coming fr
 | Text on no page | Refuse with `NoTextError`. A partly empty PDF ingests and lists its empty pages (PRD; plan step 2). |
 | Rerun summary | Only the id and "already ingested; nothing embedded", no page or chunk counts (approved with the spec) |
 | Testing `db.py` | No unit tests: the real run in T5 plus a read-only MCP query check it (approved with the spec) |
+| Label size and parse limits | From the T2 security review (2026-12-08, owner chose option 2): before pypdf builds any label, `_longest_label_prefix` walks the `/PageLabels` tree; a `/P` prefix over `config.MAX_PAGE_LABEL_CHARS` (32), or any label over it, falls back to the page position. A 0.4 MB PDF with a 400 KB prefix on 400 pages had cost 163 MB; now 9 MB. Any pypdf error while reading labels (e.g. `LimitReachedError`) also falls back, while page errors still raise. |
 | Untrusted page labels | From the `/blast-radius` review of T2 (2026-12-08): a label tree pypdf can't walk (a self-referencing `/Kids`) falls back to "1", "2", … instead of refusing the PDF; NUL is removed from labels (Postgres `text` rejects it); an **empty label is kept**, and `answer.py` shows the physical page at display time (owner's choice). Control characters stay, and the script escapes them when printing. |
 | Unreadable characters | Ingest only reports them in the upload summary. The citation note and the prompt rule belong to `answer.py` (PRD, resolved 2026-12-05). |
 
@@ -49,9 +50,9 @@ class Page:
     unreadable: int = 0
 ```
 
-- `extract_pages` reads `reader.page_labels[number - 1]`. pypdf 7.1.0 returns a `list[str]` with one entry per page (checked on the handbook: 30 labels, starting "1", "2", "3").
+- `extract_pages` gets labels from `_page_labels(reader)`, which takes them from pypdf 7.1.0's `reader.page_labels`, a `list[str]` with one entry per page (checked on the handbook: 30 labels, starting "1", "2", "3"). A reader passed to `extract_pages` therefore needs `.pages`, `.page_labels` and `.root_object`.
 - `label` sits before `text` with no default, so a missing label is an error rather than a silent `""`. Every `Page(...)` call in the tests gets a label, both the keyword ones and the positional ones (`Page(1, "1", "a")`). The fake readers in `tests/test_extract.py` gain a `page_labels` list.
-- `page_labels` is read once and zipped with `strict=True`: pypdf rebuilds the list on every access, and a list of the wrong length raises an error instead of dropping pages.
+- `_page_labels` counts the pages first, so a page error still raises. Then `_longest_label_prefix` walks the `/PageLabels` tree; if any `/P` prefix is over `config.MAX_PAGE_LABEL_CHARS`, every page gets its position, so pypdf never copies a long prefix onto every page. Otherwise `page_labels` is read once (pypdf rebuilds it on every access) and paired with `strict=True`: a label over the cap becomes its position, and NUL is removed. A `NotImplementedError` or any `PyPdfError` while reading labels falls back to positions. One long prefix drops the labels of **every** page (blast radius, 2026-12-08); check this on the real PDFs.
 
 ### `citewise/embeddings.py` (new; the only Voyage caller)
 

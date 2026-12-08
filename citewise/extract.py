@@ -7,7 +7,8 @@ from pathlib import Path
 
 from fontTools.ttLib import TTCollection, TTFont
 from pypdf import PdfReader
-from pypdf.generic import DecodedStreamObject, NameObject
+from pypdf.errors import PyPdfError
+from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, IndirectObject, NameObject
 
 from citewise import config
 
@@ -24,8 +25,8 @@ def extract_pages(path: str | Path, reader_factory=PdfReader) -> list[Page]:
     """One Page per PDF page, in order. Never skips a page.
 
     `reader_factory(path)` must return an object with `.pages`, each page having
-    `.extract_text(**kwargs) -> str`, and `.page_labels`, one string per page (pypdf 7.1.0's
-    PdfReader by default).
+    `.extract_text(**kwargs) -> str`; `.page_labels`, one string per page; and `.root_object`,
+    whose `.get("/PageLabels")` gives the label tree or None (pypdf 7.1.0's PdfReader by default).
 
     Some PDFs map a glyph to half of a two-part (UTF-16 surrogate) character, which the
     tokenizer rejects. Those pages are repaired from the embedded font's own character table
@@ -53,16 +54,51 @@ def empty_pages(pages: list[Page]) -> list[int]:
 def _page_labels(reader) -> list[str]:
     """The PDF's own page labels, one per page. pypdf gives "1", "2", … when none are defined.
 
-    Read once: pypdf rebuilds the whole list on every access. Labels come from the untrusted PDF,
-    so NUL is removed (Postgres text rejects it). An empty label is kept; answer.py shows the
-    physical page instead. A label tree pypdf can't walk falls back to page positions rather
-    than refusing a PDF whose text is fine.
+    Labels come from the untrusted PDF. A label tree pypdf can't read, a prefix too long to copy
+    onto every page, or a label over config.MAX_PAGE_LABEL_CHARS falls back to the page position,
+    rather than refusing a PDF whose text is fine. NUL is removed (Postgres text rejects it). An
+    empty label is kept; answer.py shows the physical page instead. Read once: pypdf rebuilds the
+    whole list on every access.
     """
+    positions = [str(n) for n in range(1, len(reader.pages) + 1)]  # page errors still raise here
     try:
+        if _longest_label_prefix(reader) > config.MAX_PAGE_LABEL_CHARS:
+            return positions
         labels = reader.page_labels
-    except NotImplementedError:  # pypdf 7.1.0, for a /Kids tree nested 100 deep, e.g. a self-loop
-        return [str(n) for n in range(1, len(reader.pages) + 1)]
-    return [label.replace("\x00", "") for label in labels]
+    # pypdf 7.1.0: NotImplementedError for a /Kids tree nested 100 deep (e.g. a self-loop);
+    # PyPdfError such as LimitReachedError for a label object too big to parse.
+    except (NotImplementedError, PyPdfError):
+        return positions
+    return [
+        label.replace("\x00", "") if len(label) <= config.MAX_PAGE_LABEL_CHARS else position
+        for label, position in zip(labels, positions, strict=True)
+    ]
+
+
+def _longest_label_prefix(reader) -> int:
+    """Length of the longest /P prefix in the /PageLabels tree, found without building a label.
+
+    pypdf's page_labels copies a prefix onto every page it covers, so one long prefix in a small
+    PDF can cost gigabytes before any label reaches us. Each object is visited once (by its
+    object number), so a tree that refers back to itself still ends.
+    """
+    longest, seen = 0, set()
+    stack = [reader.root_object.get("/PageLabels")]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, IndirectObject):
+            if node.idnum in seen:
+                continue
+            seen.add(node.idnum)
+            node = node.get_object()
+        if isinstance(node, DictionaryObject):
+            prefix = node["/P"] if "/P" in node else None  # [] resolves an indirect /P
+            if isinstance(prefix, (str, bytes)):
+                longest = max(longest, len(prefix))
+            stack.extend(node.raw_get(key) for key in ("/Kids", "/Nums") if key in node)
+        elif isinstance(node, ArrayObject):
+            stack.extend(node)
+    return longest
 
 
 def _normalize(text: str) -> str:

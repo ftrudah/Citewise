@@ -29,6 +29,10 @@ JUDGE_MODEL = "claude-sonnet-5-5"
 # (docs/decisions/002-fonttools-for-broken-character-maps.md).
 MAX_FONTS_PARSED_PER_PDF = 8
 
+# Page labels come from the PDF. One long label prefix is copied onto every page's label, so a
+# small PDF could ask for gigabytes; a longer prefix or label falls back to the page position.
+MAX_PAGE_LABEL_CHARS = 32
+
 # Chunking and retrieval
 CHUNK_TOKENS = 500
 CHUNK_OVERLAP = 50

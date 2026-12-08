@@ -9,7 +9,11 @@ import pytest
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTCollection, TTFont
-from pypdf import PdfWriter
+import tracemalloc
+
+from pypdf import PdfReader, PdfWriter
+from pypdf.errors import LimitReachedError
+from pypdf.generic import ArrayObject, DictionaryObject, NameObject, NumberObject, TextStringObject
 
 import citewise.extract
 from citewise import config
@@ -31,6 +35,7 @@ class FakeReader:
         self.pages = [FakePage(t) for t in texts]
         # pypdf gives "1", "2", … when a PDF defines no page labels.
         self.page_labels = labels or [str(n) for n in range(1, len(texts) + 1)]
+        self.root_object = {}  # no /PageLabels tree for the prefix check to walk
 
 
 THREE_PAGES = [
@@ -78,6 +83,7 @@ def test_label_count_not_matching_page_count_raises_instead_of_dropping_pages():
 class SelfLoopLabelsReader:
     def __init__(self, texts):
         self.pages = [FakePage(t) for t in texts]
+        self.root_object = {}
 
     @property
     def page_labels(self):
@@ -92,6 +98,33 @@ def test_unreadable_label_tree_falls_back_to_page_positions_instead_of_refusing_
 
     assert [p.label for p in pages] == ["1", "2", "3"]
     assert pages[0].text == "First page.\n\nSecond paragraph."
+
+
+class OversizedLabelTreeReader:
+    """pypdf reads the pages, but its array limit refuses the separate /PageLabels object."""
+
+    def __init__(self, texts, fail_in):
+        self.pages = [FakePage(t) for t in texts]
+        self._fail_in = fail_in
+
+    @property
+    def root_object(self):
+        if self._fail_in == "prefix check":
+            raise LimitReachedError("Reached maximum array element count.")
+        return {}
+
+    @property
+    def page_labels(self):
+        raise LimitReachedError("Reached maximum array element count.")
+
+
+@pytest.mark.parametrize("fail_in", ["prefix check", "page_labels"])
+def test_pypdf_error_in_the_label_tree_falls_back_to_page_positions(fail_in):
+    reader = OversizedLabelTreeReader(THREE_PAGES, fail_in)
+
+    pages = extract_pages("doc.pdf", reader_factory=lambda path: reader)
+
+    assert [p.label for p in pages] == ["1", "2", "3"]
 
 
 def test_nul_is_removed_from_labels_because_postgres_text_rejects_it():
@@ -109,6 +142,76 @@ def test_empty_label_is_kept_for_answer_time_fallback():
     pages = extract_pages("doc.pdf", reader_factory=factory)
 
     assert [p.label for p in pages] == ["", "Cover", "Cover"]
+
+
+def write_labelled_pdf(path, prefix, pages=3, layout="nums"):
+    """Blank pages whose /PageLabels give every page `prefix` plus a decimal number."""
+    writer = PdfWriter()
+    for _ in range(pages):
+        writer.add_blank_page(width=72, height=72)
+    prefix_object = TextStringObject(prefix)
+    if layout == "indirect_prefix":  # the /P string itself is an indirect object
+        prefix_object = writer._add_object(prefix_object)
+    style = DictionaryObject({NameObject("/S"): NameObject("/D"), NameObject("/P"): prefix_object})
+    if layout == "indirect":  # the label dictionary is an indirect object
+        style = writer._add_object(style)
+    nums = ArrayObject([NumberObject(0), style])
+    if layout == "kids":
+        leaf = DictionaryObject({
+            NameObject("/Limits"): ArrayObject([NumberObject(0), NumberObject(pages - 1)]),
+            NameObject("/Nums"): nums,
+        })
+        tree = DictionaryObject({NameObject("/Kids"): ArrayObject([writer._add_object(leaf)])})
+    else:
+        tree = DictionaryObject({NameObject("/Nums"): nums})
+    writer._root_object[NameObject("/PageLabels")] = tree
+    writer.write(path)
+    return path
+
+
+class LabelsMustNotBeBuilt(PdfReader):
+    @property
+    def page_labels(self):
+        raise AssertionError("pypdf built every label although a prefix was too long")
+
+
+@pytest.mark.parametrize("layout", ["nums", "indirect", "indirect_prefix", "kids"])
+def test_long_label_prefix_skips_pypdfs_labels_and_uses_page_positions(tmp_path, layout):
+    prefix = "x" * (config.MAX_PAGE_LABEL_CHARS + 1)
+    pdf = write_labelled_pdf(tmp_path / "long.pdf", prefix, layout=layout)
+
+    pages = extract_pages(pdf, reader_factory=LabelsMustNotBeBuilt)
+
+    assert [p.label for p in pages] == ["1", "2", "3"]
+
+
+def test_short_label_prefix_is_kept(tmp_path):
+    pdf = write_labelled_pdf(tmp_path / "short.pdf", "A-")
+
+    assert [p.label for p in extract_pages(pdf)] == ["A-1", "A-2", "A-3"]
+
+
+def test_label_longer_than_the_cap_becomes_its_page_position():
+    long_label = "y" * (config.MAX_PAGE_LABEL_CHARS + 1)
+    factory, _ = make_factory(THREE_PAGES, labels=["i", long_label, "iii"])
+
+    pages = extract_pages("doc.pdf", reader_factory=factory)
+
+    assert [p.label for p in pages] == ["i", "2", "iii"]
+
+
+def test_one_long_prefix_does_not_multiply_into_every_pages_label(tmp_path):
+    # Before the prefix check, these 400 pages with a 400 KB prefix allocated 163 MB.
+    pdf = write_labelled_pdf(tmp_path / "amplify.pdf", "x" * 400_000, pages=400)
+
+    tracemalloc.start()
+    try:
+        extract_pages(pdf)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+
+    assert peak < 30_000_000
 
 
 def test_strips_each_page_and_keeps_paragraph_breaks():
