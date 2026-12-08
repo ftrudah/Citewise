@@ -45,6 +45,11 @@ def extract_pages(path: str | Path, reader_factory=PdfReader) -> list[Page]:
     return pages
 
 
+def empty_pages(pages: list[Page]) -> list[int]:
+    """Page numbers with no extractable text, for the user-facing warning."""
+    return [p.number for p in pages if not p.text]
+
+
 def _page_labels(reader) -> list[str]:
     """The PDF's own page labels, one per page. pypdf gives "1", "2", … when none are defined.
 
@@ -58,11 +63,6 @@ def _page_labels(reader) -> list[str]:
     except NotImplementedError:  # pypdf 7.1.0, for a /Kids tree nested 100 deep, e.g. a self-loop
         return [str(n) for n in range(1, len(reader.pages) + 1)]
     return [label.replace("\x00", "") for label in labels]
-
-
-def empty_pages(pages: list[Page]) -> list[int]:
-    """Page numbers with no extractable text, for the user-facing warning."""
-    return [p.number for p in pages if not p.text]
 
 
 def _normalize(text: str) -> str:
