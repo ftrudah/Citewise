@@ -34,7 +34,7 @@ Settled in the 2026-12-08 interview (owner-approved), unless marked as coming fr
 | Rerun summary | Only the id and "already ingested; nothing embedded", no page or chunk counts (approved with the spec) |
 | Testing `db.py` | No unit tests: the real run in T5 plus a read-only MCP query check it (approved with the spec) |
 | Label size and parse limits | From the T2 security review (2026-12-08, owner chose option 2): before pypdf builds any label, `_longest_label_prefix` walks the `/PageLabels` tree; a `/P` prefix over `config.MAX_PAGE_LABEL_CHARS` (32), or any label over it, falls back to the page position. A 0.4 MB PDF with a 400 KB prefix on 400 pages had cost 163 MB; now 9 MB. Any pypdf error while reading labels (e.g. `LimitReachedError`) also falls back, while page errors still raise. |
-| Untrusted page labels | From the `/blast-radius` review of T2 (2026-12-08): a label tree pypdf can't walk (a self-referencing `/Kids`) falls back to "1", "2", … instead of refusing the PDF; NUL is removed from labels (Postgres `text` rejects it); an **empty label is kept**, and `answer.py` shows the physical page at display time (owner's choice). Control characters stay, and the script escapes them when printing. |
+| Untrusted page labels | From the `/blast-radius` review of T2 (2026-12-08): a label tree pypdf can't walk (a self-referencing `/Kids`) falls back to "1", "2", … instead of refusing the PDF; NUL is removed from labels (Postgres `text` rejects it); an **empty label is kept**, and `answer.py` shows the physical page at display time (owner's choice). Control characters stay. `scripts/ingest.py` prints no PDF text or labels, so it has nothing to escape (T5, owner-approved); a script that prints them uses `escape_controls` from `show_chunks.py`. |
 | Unreadable characters | Ingest only reports them in the upload summary. The citation note and the prompt rule belong to `answer.py` (PRD, resolved 2026-12-05). |
 
 ## Design
@@ -80,7 +80,7 @@ def insert_chunks(conn, document_id, owner_id, rows: list[ChunkRow]) -> None:
 ```
 
 - `connect()` uses `config.DATABASE_URL`. A missing URL raises a clear error.
-- **Vectors without a new dependency:** an embedding is sent as pgvector's text form `"[0.1,0.2,…]"` and cast with `%s::extensions.vector` in the SQL. This uses no `pgvector` Python package, which isn't on the allowlist. ⚠ The pgvector-python README only shows the package route, so the text-literal route is **unverified**. The handbook run in T5 checks it against the live database.
+- **Vectors without a new dependency:** an embedding is sent as pgvector's text form `"[0.1,0.2,…]"` and cast with `%s::extensions.vector` in the SQL. This uses no `pgvector` Python package, which isn't on the allowlist. The pgvector-python README only shows the package route; the text-literal route was checked against the live database in T5 (2026-12-10): 28 chunks stored, all `vector_dims = 1024`.
 - `filename` stores only the file's name (`Path(path).name`), never the local directory path.
 
 ### `citewise/ingest.py` (new; orders the steps, holds no SQL and no API calls)

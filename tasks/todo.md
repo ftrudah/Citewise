@@ -41,12 +41,13 @@ Plan: `tasks/plan.md` · Spec: `docs/specs/ingest.md` · Previous: `tasks/archiv
   - Done 2026-12-10 (uncommitted until the owner's go). Also: ingest parses the hashed bytes (test included), and `extract._normalize` drops NUL from page text after a probe showed PDFs can produce it (`citewise/extract.py`, `tests/test_extract.py`). The vector cast is still unverified until T5.
   - Files: `citewise/db.py`, `citewise/ingest.py`, `tests/test_ingest.py`
 
-- [ ] **T5: `scripts/ingest.py` + the real run (Claude, owner watches)**
+- [x] **T5: `scripts/ingest.py` + the real run (Claude, owner watches)**
   - Needs T1 pushed. Write the script: the summary format from the spec, the same file-error handling as `show_chunks.py`, plus `NoTextError` and missing-config errors, each exiting 1 with one line and never printing a secret.
   - Run `python scripts/smoke_test.py`, then `python scripts/ingest.py data/docent_handbook_13-14.pdf` twice.
   - Check with a read-only MCP query: 1 document, 28 chunks, `page_label` "1" to "30" except 2 and 29, `vector_dims(embedding) = 1024`, and `embedding_model = 'voyage-4'`.
   - Verify: the first run prints "new" with 28 chunks; the second prints "already ingested", and the counts don't change.
-  - Files: `scripts/ingest.py`
+  - Done 2026-12-10 (uncommitted until the owner's go). Smoke test passed; run 1 printed new, 30 pages, empty `[2, 29]`, 28 chunks; run 2 printed already ingested with the same id `8ad0f151-…`. MCP read-only check: 1 document, 28 chunks, page = label for every chunk, `vector_dims` 1024, `voyage-4`, filename only. Also `tests/test_ingest_script.py` (4 tests, owner-approved).
+  - Files: `scripts/ingest.py`, `tests/test_ingest_script.py`
 
 - [ ] **T6: docs (Claude)**
   - PRD: the `ingest_pdf` return value, where SQL lives (lines 77 and 125, and drop the stale "outside sql/"), the ingest command under "Commands", and the 2026-12-05 items marked done.
