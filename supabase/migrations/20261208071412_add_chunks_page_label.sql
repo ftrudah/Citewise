@@ -6,5 +6,8 @@
 -- chunk has one and the column can be NOT NULL.
 --
 -- NOT NULL with no default only works on an empty table. Checked 2026-12-08 with a read-only
--- query: public.chunks had 0 rows. On a clone that already holds chunks, re-ingest instead.
+-- query: public.chunks had 0 rows. On a clone that already holds chunks, first run
+-- `delete from public.documents;` (its chunks go with it, on delete cascade), then push this
+-- migration and re-ingest. Deleting only the chunks would leave document rows behind, and every
+-- rerun would then say "already ingested" and store no chunks.
 alter table public.chunks add column page_label text not null;

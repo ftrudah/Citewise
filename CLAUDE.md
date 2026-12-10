@@ -17,7 +17,6 @@ Citewise answers questions about uploaded PDFs, cites the exact passage behind e
 - **Tests:** `tests/test_smoke_test.py`, `test_extract.py`, `test_extract_real_pdfs.py`, `test_chunking.py`, `test_embeddings.py`, `test_ingest.py` and `test_ingest_script.py`.
 - **Still empty:** `retrieve`, `answer`, `pipeline` and `evals/`.
 - **Next:** the retrieval stage (`retrieve.py`: vector, keyword, hybrid with RRF). Per `docs/citewise-workflow.md`: learn, grill, then spec; use `/architect`.
-- **Open:** run `pytest tests/test_extract_real_pdfs.py` once the three PDFs are in `data/real-pdfs/`, and check no real PDF loses its page labels to the all-or-nothing prefix check (T2 of the ingest stage).
 
 Planned interfaces are in the PRD's project structure. Update this file as modules and tests land.
 

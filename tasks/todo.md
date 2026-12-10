@@ -15,7 +15,7 @@ Plan: `tasks/plan.md` · Spec: `docs/specs/ingest.md` · Previous: `tasks/archiv
   - Tests first: `FakeReader` gains `page_labels`. A new test checks that `["i", "ii", "1"]` comes back as each page's `label`. Update the existing `Page(...)` builders in `test_extract.py` and `test_chunking.py`. Run them and see the new test fail.
   - Then add `label: str` to `Page`, between `number` and `text`, filled from `reader.page_labels[number - 1]`. `number`'s comment becomes "1-based physical position in the PDF".
   - Verify: the full `pytest` passes with no network. `show_chunks.py` on the handbook gives the same output as before.
-  - Done: 9339531, then 6c8544e (blast radius: self-loop fallback, NUL), 6898312 (helper move), 946b90b (security: the label prefix pre-check and cap). **Still open:** run `pytest tests/test_extract_real_pdfs.py` and `$CLAUDE_JOB_DIR/tmp/br/prove_labels_only.py` once the owner puts the three PDFs in `data/real-pdfs/`; check that no real PDF loses its labels to the all-or-nothing prefix check.
+  - Done: 9339531, then 6c8544e (blast radius: self-loop fallback, NUL), 6898312 (helper move), 946b90b (security: the label prefix pre-check and cap). **Closed 2026-12-10:** `pytest tests/test_extract_real_pdfs.py` gives 3 passed; the four local PDFs and CTAN's `lshort.pdf` (153 pages, roman front matter) all keep pypdf's labels exactly. Originally: run `pytest tests/test_extract_real_pdfs.py` and `$CLAUDE_JOB_DIR/tmp/br/prove_labels_only.py` once the owner puts the three PDFs in `data/real-pdfs/`; check that no real PDF loses its labels to the all-or-nothing prefix check.
   - Files: `citewise/extract.py`, `tests/test_extract.py`, `tests/test_chunking.py`
 
 - [x] **T3: `embeddings.py`, test-first (Claude)**
