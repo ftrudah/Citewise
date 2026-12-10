@@ -24,7 +24,6 @@ Planned interfaces are in the PRD's project structure. Update this file as modul
 - **Feature specs:** `docs/specs/<feature>.md`, one per feature (so far: `supabase-mcp.md`, `extract-and-chunk.md`, `ingest.md`). Each feature's plan and task list are in `tasks/`; finished ones move to `tasks/archive/`.
 - **Decision records (ADRs):** `docs/decisions/NNN-<title>.md`, numbered in order (first: `001-cryptography-for-aes-pdfs.md`).
 - **Setup progress:** `SETUP_NEXT_STEPS (1).md` (local only). Setup is complete (Steps 1–7, 2026-11-22).
-- **Full plan:** https://claude.ai/artifact/GTWupi9QKBXvpG4Unib5tm
 
 ## How we work
 
@@ -91,5 +90,5 @@ There is no linter, formatter, or build step configured yet.
 
 ## Repo hygiene
 
-- `.gitignore` excludes `.env`, `.venv/`, `__pycache__/`, `*.pyc`, `.pytest_cache/`, `.DS_Store` and `data/` (PDFs), and none of them are tracked. `.env` holds real secrets: never read, print or commit it.
+- `.gitignore` excludes `.env`, `.venv/`, `__pycache__/`, `*.pyc`, `.pytest_cache/`, `.DS_Store`, `data/` (PDFs) and `CLAUDE.local.md` (personal notes, e.g. the private plan link), and none of them are tracked. `.env` holds real secrets: never read, print or commit it.
 - `SETUP_NEXT_STEPS (1).md` stays local and isn't committed, by the owner's choice.
