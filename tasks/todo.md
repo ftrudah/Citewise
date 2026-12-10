@@ -18,7 +18,7 @@ Plan: `tasks/plan.md` · Spec: `docs/specs/ingest.md` · Previous: `tasks/archiv
   - Done: 9339531, then 6c8544e (blast radius: self-loop fallback, NUL), 6898312 (helper move), 946b90b (security: the label prefix pre-check and cap). **Still open:** run `pytest tests/test_extract_real_pdfs.py` and `$CLAUDE_JOB_DIR/tmp/br/prove_labels_only.py` once the owner puts the three PDFs in `data/real-pdfs/`; check that no real PDF loses its labels to the all-or-nothing prefix check.
   - Files: `citewise/extract.py`, `tests/test_extract.py`, `tests/test_chunking.py`
 
-- [ ] **T3: `embeddings.py`, test-first (Claude)**
+- [x] **T3: `embeddings.py`, test-first (Claude)**
   - Tests first (`tests/test_embeddings.py`), with a fake client:
     - 300 texts go out as 128, 128 and 44, and the vectors come back in order;
     - every call passes `model`, `input_type="document"`, `output_dimension` and `truncation=False`;
@@ -26,6 +26,7 @@ Plan: `tasks/plan.md` · Spec: `docs/specs/ingest.md` · Previous: `tasks/archiv
     - importing the module creates no client.
   - Then add `EMBED_BATCH_SIZE = 128` and `EMBED_MAX_ATTEMPTS = 3` to `config.py`, and write `embed_documents(texts, client=None)` with a lazily created, module-cached `voyageai.Client(max_retries=…)`.
   - Verify: `pytest tests/test_embeddings.py` and then the full `pytest`, with no network.
+  - Done 2026-12-10 (uncommitted until the owner's go). Also: a wrong vector count raises, `[]` needs no client (owner-approved), and a test that the client gets the key and attempts from config and is built once.
   - Files: `citewise/config.py`, `citewise/embeddings.py`, `tests/test_embeddings.py`
 
 - [ ] **T4: `db.py` + `ingest.py`, test-first (Claude)**

@@ -57,13 +57,15 @@ class Page:
 ### `citewise/embeddings.py` (new; the only Voyage caller)
 
 ```python
-def embed_documents(texts: list[str]) -> list[list[float]]:
+def embed_documents(texts: list[str], client=None) -> list[list[float]]:
     """One 1024-dim vector per text, in order. Sent in batches of config.EMBED_BATCH_SIZE."""
 ```
 
 - `voyageai.Client(api_key=config.VOYAGE_API_KEY, max_retries=config.EMBED_MAX_ATTEMPTS)` is created lazily and cached in the module, like the tokenizer in `chunking.py`. A missing key raises a clear error that names the variable, never its value.
 - `client.embed(batch, model=config.EMBEDDING_MODEL, input_type="document", output_dimension=config.EMBEDDING_DIM, truncation=False)`.
   - `truncation=False` means a chunk over the model's context makes Voyage raise an error instead of being silently cut. Chunks are at most 500 tokens, so this should never fire.
+- If Voyage returns a different number of vectors than texts in a batch, raise an error (owner-approved addition, T3).
+- `embed_documents([])` returns `[]` without creating a client or needing a key (owner-approved addition, T3).
 - `embed_query` is **not** written here. It comes with `retrieve.py`.
 
 ### `citewise/db.py` (new; connection plus all write SQL)

@@ -21,6 +21,8 @@ VOYAGE_API_KEY = os.getenv("VOYAGE_API_KEY") or None
 # Models
 EMBEDDING_MODEL = "voyage-4"
 EMBEDDING_DIM = 1024
+EMBED_BATCH_SIZE = 128  # Voyage caps a request at 1,000 texts and 320K tokens for voyage-4; 128 × 500 = 64K
+EMBED_MAX_ATTEMPTS = 3  # passed as voyageai's max_retries, which counts total attempts (client.py:57)
 GENERATION_MODEL = "claude-haiku-5-5"
 JUDGE_MODEL = "claude-sonnet-5-5"
 
