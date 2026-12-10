@@ -110,6 +110,12 @@ def ingest_pdf(path, owner_id, *, embed=embed_documents, store=db) -> IngestResu
 
 `embed` and `store` are injectable, like `reader_factory` in `extract.py`, so tests pass fakes and never touch the network.
 
+Settled while building T4 (2026-12-10, owner-approved):
+- `extract_pages` gets `io.BytesIO` of the bytes that were hashed, not the path, so the stored hash always matches the stored text even if the file changes in between.
+- `extract._normalize` drops NUL from page text. A probe showed a literal `\000` in a content stream and a ToUnicode map to U+0000 both put NUL into pypdf's text, which would fail the insert after Voyage was paid. Removing it before chunking means a page holding only NUL is an empty page rather than an empty chunk.
+- `insert_chunks` takes plain `(page, page_label, chunk_index, content, embedding, embedding_model)` tuples; no `ChunkRow` type.
+- The race path returns without an explicit rollback: `on conflict do nothing` wrote nothing, so the commit on exit is empty.
+
 ### `scripts/ingest.py` (new)
 
 ```bash

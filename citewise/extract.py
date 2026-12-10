@@ -102,8 +102,9 @@ def _longest_label_prefix(reader) -> int:
 
 
 def _normalize(text: str) -> str:
-    """Light normalization only: CRLF to LF, strip the page. Paragraph breaks stay."""
-    return text.replace("\r\n", "\n").strip()
+    """Light normalization only: CRLF to LF, drop NUL (Postgres text rejects it), strip the page.
+    Paragraph breaks stay."""
+    return text.replace("\r\n", "\n").replace("\x00", "").strip()
 
 
 # --- Repairing broken ToUnicode maps --------------------------------------------------------

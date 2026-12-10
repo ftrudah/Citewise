@@ -29,7 +29,7 @@ Plan: `tasks/plan.md` · Spec: `docs/specs/ingest.md` · Previous: `tasks/archiv
   - Done 2026-12-10 (uncommitted until the owner's go). Also: a wrong vector count raises, `[]` needs no client (owner-approved), and a test that the client gets the key and attempts from config and is built once.
   - Files: `citewise/config.py`, `citewise/embeddings.py`, `tests/test_embeddings.py`
 
-- [ ] **T4: `db.py` + `ingest.py`, test-first (Claude)**
+- [x] **T4: `db.py` + `ingest.py`, test-first (Claude)**
   - Tests first (`tests/test_ingest.py`), with a fake `store` (in-memory) and a fake `embed`, using tiny PDFs written to pytest's temporary folder:
     - a new PDF writes one document and N chunks with the right `page`, `page_label` and model;
     - a rerun gives `already_existed=True` and never calls `embed`;
@@ -38,6 +38,7 @@ Plan: `tasks/plan.md` · Spec: `docs/specs/ingest.md` · Previous: `tasks/archiv
     - when `insert_document` returns `None` (the race), the result is the existing id with no chunks inserted.
   - Then write `db.py` (`connect`, `find_document`, `insert_document`, `insert_chunks`, with the vector sent as `"[…]"` and cast with `%s::extensions.vector`), and `ingest.py` (`IngestResult`, `NoTextError`, `ingest_pdf`), as the spec describes.
   - Verify: `pytest tests/test_ingest.py`, then the full `pytest`, with no network. `/security-and-hardening` runs.
+  - Done 2026-12-10 (uncommitted until the owner's go). Also: ingest parses the hashed bytes (test included), and `extract._normalize` drops NUL from page text after a probe showed PDFs can produce it (`citewise/extract.py`, `tests/test_extract.py`). The vector cast is still unverified until T5.
   - Files: `citewise/db.py`, `citewise/ingest.py`, `tests/test_ingest.py`
 
 - [ ] **T5: `scripts/ingest.py` + the real run (Claude, owner watches)**

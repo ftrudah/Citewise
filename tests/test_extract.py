@@ -135,6 +135,15 @@ def test_nul_is_removed_from_labels_because_postgres_text_rejects_it():
     assert [p.label for p in pages] == ["A-1", "ii", ""]
 
 
+def test_nul_is_removed_from_text_because_postgres_text_rejects_it():
+    # A literal \000 in a content stream, or a ToUnicode map to U+0000, both reach pypdf's text.
+    factory, _ = make_factory(["a\x00b", " \x00 "])
+
+    pages = extract_pages("doc.pdf", reader_factory=factory)
+
+    assert [p.text for p in pages] == ["ab", ""]
+
+
 def test_empty_label_is_kept_for_answer_time_fallback():
     # The PDF spec allows a label with no style and no prefix. answer.py shows the physical page then.
     factory, _ = make_factory(THREE_PAGES, labels=["", "Cover", "Cover"])
