@@ -29,16 +29,10 @@ Planned interfaces are in the PRD's project structure. Update this file as modul
 - **Spec-driven.** Each feature goes Specify → Plan → Tasks → Implement, and the owner approves each phase before the next starts. Settled decisions in the PRD aren't re-opened.
 - **No code until the owner says go.** Present the step first (what you'll create, any choices), then wait for an explicit yes. One step per approval.
 - **Source-driven** for anything framework- or service-specific (Supabase, MCP, Voyage, Anthropic SDK, Ragas): fetch the official docs page, cite it, and mark anything unverified.
-
-## Skills (run them without being asked)
-
-- Code that uses a framework or service (pypdf, fontTools, Supabase, Voyage, the Anthropic SDK, Ragas): `/source-driven-development` before writing it.
-- New logic or a bug fix: `/test-driven-development`. The tests must fail first, for the right reason.
-- Code that handles untrusted input (uploaded PDFs, model output): `/security-and-hardening`.
-- A new dependency or a decision worth keeping: `/documentation-and-adrs` (ADR in `docs/decisions/`).
-- After each implementation step, before reporting it done: `/code-simplification`, then `/code-review-and-quality`. Fix what they find in the same step.
-- In each step's report, name the skills that ran. Write "n/a" with a reason for any that didn't apply; never skip one silently.
-- These skills run inside an approved step. They don't replace the owner's go-ahead.
+- **Workflow:** `docs/citewise-workflow.md`. Read it at the start of each new stage. Per stage: learn the concept first (`deeptutor` / `/teach`), grill with `interview-me`, then spec → plan → tasks, each approved. Use `/architect` for structural stages (retrieval, API).
+- **Build:** test-first, one task per "go", smallest change. Review with `/blast-radius` before committing, and `/interrogate` for answer and citation work. Also run, without being asked: `/security-and-hardening` for code that handles untrusted input (uploaded PDFs, model output); `/documentation-and-adrs` for a new dependency or a decision worth keeping (ADR in `docs/decisions/`); `/code-simplification` then `/code-review-and-quality` after each step, fixing what they find in the same step. In each step's report, name the skills that ran, with "n/a" and a reason for any that didn't apply.
+- **`answer.py`:** before writing its spec, propose the three adversarial agents in the workflow doc (citation checker, injection attacker, isolation tester) and ask the owner.
+- **Ship:** through no-mistakes with `--skip ci` until CI exists. The repo is public, so PRs must not include screenshots or chat summaries.
 
 ## Environment
 
