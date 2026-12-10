@@ -49,11 +49,12 @@ Plan: `tasks/plan.md` · Spec: `docs/specs/ingest.md` · Previous: `tasks/archiv
   - Done 2026-12-10 (uncommitted until the owner's go). Smoke test passed; run 1 printed new, 30 pages, empty `[2, 29]`, 28 chunks; run 2 printed already ingested with the same id `8ad0f151-…`. MCP read-only check: 1 document, 28 chunks, page = label for every chunk, `vector_dims` 1024, `voyage-4`, filename only. Also `tests/test_ingest_script.py` (4 tests, owner-approved).
   - Files: `scripts/ingest.py`, `tests/test_ingest_script.py`
 
-- [ ] **T6: docs (Claude)**
+- [x] **T6: docs (Claude)**
   - PRD: the `ingest_pdf` return value, where SQL lives (lines 77 and 125, and drop the stale "outside sql/"), the ingest command under "Commands", and the 2026-12-05 items marked done.
   - Plan (`Citewise RAG Pipeline Plan.md`): reword lines 65 and 127; add `page_label` to the data model; replace the step-3 sizing with the real numbers. Ask whether to also update the claude.ai artifact copy.
   - CLAUDE.md: "Project state" and "Commands". Tick the spec's success criteria.
   - Point the owner to the "text on no page" code: the `NoTextError` raise in `ingest.py`, its test, and the script's message (owner request, 2026-12-08).
+  - Done 2026-12-10. No ADR for the vector text-literal route (owner: the spec records it). The claude.ai copy of the plan gets the same edits after the owner sees the repo diff.
   - Files: `docs/PRD.md`, `Citewise RAG Pipeline Plan.md`, `CLAUDE.md`, `docs/specs/ingest.md`
 
 - [ ] **T7: ship (Claude, after you say go)**

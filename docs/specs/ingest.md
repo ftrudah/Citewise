@@ -1,6 +1,6 @@
 # Spec: ingest (hash, embed, store)
 
-Status: approved 2026-12-08 · Last updated: 2026-12-08 · Parent: `docs/PRD.md` · Previous: `docs/specs/extract-and-chunk.md`
+Status: done 2026-12-10 · Last updated: 2026-12-10 · Parent: `docs/PRD.md` · Previous: `docs/specs/extract-and-chunk.md`
 
 ## Objective
 
@@ -186,11 +186,11 @@ supabase db push --remote                                                     # 
 
 ## Success criteria
 
-- [ ] Unit tests pass with `pytest` and no network.
-- [ ] The migration is pushed by the owner, and `list_migrations` matches `supabase/migrations/`.
-- [ ] `scripts/ingest.py` on the handbook prints 30 pages, empty pages `[2, 29]` and 28 chunks, and the database then holds 1 document and 28 chunks with `page_label` "1" to "30" and 1024-dim vectors.
-- [ ] A second run prints "already ingested" and the row counts don't change.
-- [ ] The PRD and the plan are updated (interface, SQL placement, data model `page_label`).
+- [x] Unit tests pass with `pytest` and no network (95 passed, 3 skipped for the absent real PDFs, 2026-12-10).
+- [x] The migration is pushed by the owner, and `list_migrations` matches `supabase/migrations/` (T1, 2026-12-08).
+- [x] `scripts/ingest.py` on the handbook prints 30 pages, empty pages `[2, 29]` and 28 chunks, and the database then holds 1 document and 28 chunks with `page_label` "1" to "30" and 1024-dim vectors (T5, 2026-12-10; read-only MCP check).
+- [x] A second run prints "already ingested" and the row counts don't change (T5, 2026-12-10).
+- [x] The PRD and the plan are updated (interface, SQL placement, data model `page_label`) (T6, 2026-12-10).
 
 ## Risks
 
