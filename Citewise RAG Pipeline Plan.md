@@ -34,7 +34,7 @@ Two tables carry the app, and the owner id sits on both so isolation can be adde
 | Table | Key columns | Purpose |
 | --- | --- | --- |
 | documents | id, owner\_id, filename, content\_hash, page\_count, created\_at | One row per uploaded PDF; the hash makes ingestion idempotent (same PDF twice = no duplicates) |
-| chunks | id, document\_id, owner\_id, page, chunk\_index, content, embedding vector(1024), embedding\_model | One row per chunk; page gives every citation a page number; embedding\_model flags stale vectors if the model ever changes |
+| chunks | id, document\_id, owner\_id, page, page\_label, chunk\_index, content, embedding vector(1024), embedding\_model | One row per chunk; page is the physical position (for opening the PDF there) and page\_label the PDF's own label ("iii", "247") that citations show; embedding\_model flags stale vectors if the model ever changes |
 
 Indexes on chunks: a plain index on owner\_id, a full-text index on content (a generated tsvector column with a GIN index), and later a pgvector index on embedding. Skip the vector index at first, because an exact scan is fast enough for a few documents.
 
@@ -46,7 +46,7 @@ Ingestion turns one PDF into rows in the chunks table, runs once per document, a
 
 1. **Receive and hash.** Hash the file bytes; if a document with that hash already exists for this owner, stop and return it.
 2. **Extract text per page.** Keep the page number with the text. A page with no extractable text (a scanned image) is reported to the user, not silently skipped.
-3. **Chunk within pages.** Split on paragraph boundaries into roughly 400 to 600 tokens with a small overlap, and never let a chunk cross a page break. That gives every chunk exactly one page number, which keeps citations simple.
+3. **Chunk within pages.** Split each page on its own into chunks of at most 500 Voyage tokens with a 50-token overlap, and never let a chunk cross a page break. pypdf ends every printed line with a newline and leaves no blank lines, so long pages split at line ends rather than paragraphs. That gives every chunk exactly one page number, which keeps citations simple.
 4. **Embed in batches.** Send chunk texts to Voyage with `input_type="document"` (queries use `"query"`), and store the model name beside each vector.
 5. **Insert in one transaction.** The document row and all its chunks commit together, so a failure never leaves a half-ingested PDF.
 
@@ -62,7 +62,7 @@ Retrieval is one function, `retrieve(query, owner_id, mode, k)`, where mode is `
 4. **Merge with Reciprocal Rank Fusion:** each chunk scores 1 / (60 + rank) from each leg it appears in, summed; a full outer join keeps chunks only one leg found.
 5. Return the top 5 with both ranks and the fused score attached, so traces and evals can show why a chunk was picked.
 
-The keyword leg uses Postgres full-text search on Supabase: `websearch_to_tsquery` parses the question and `ts_rank_cd` ranks the matches. This is not true BM25, which needs an extension Supabase may not offer. All SQL stays inside `retrieve.py`, so the keyword scorer can be swapped later and compared on the same golden set.
+The keyword leg uses Postgres full-text search on Supabase: `websearch_to_tsquery` parses the question and `ts_rank_cd` ranks the matches. This is not true BM25, which needs an extension Supabase may not offer. All search SQL stays inside `retrieve.py`, so the keyword scorer can be swapped later and compared on the same golden set.
 
 ## Answer generation and citation verification
 
@@ -108,11 +108,11 @@ Each module does one job and hands plain data to the next; `pipeline.ask()` is t
 ```text
 citewise/
   config.py       # every tunable: chunk size, overlap, k, RRF constant, model names
-  db.py           # connection and query helpers
+  db.py           # connection and every write query (documents, chunks)
   extract.py      # extract_pages(path) -> list[Page]
   chunking.py     # chunk_pages(pages) -> list[Chunk]
   embeddings.py   # embed_documents(texts), embed_query(text)  (Voyage)
-  ingest.py       # ingest_pdf(path, owner_id) -> document_id
+  ingest.py       # ingest_pdf(path, owner_id) -> IngestResult
   retrieve.py     # retrieve(query, owner_id, mode, k) -> list[RetrievedChunk]
   answer.py       # generate(question, chunks) -> Answer; verify_citations(answer, chunks)
   pipeline.py     # ask(question, owner_id, mode) -> Result (answer, citations, contexts)
@@ -124,7 +124,7 @@ evals/
 tests/            # unit tests for chunking, RRF merge, citation verification
 ```
 
-The rule that keeps this honest: nothing outside `retrieve.py` writes SQL, and nothing outside `embeddings.py` and `answer.py` talks to Voyage or Anthropic. That makes the database, embedding model and generator swappable one file at a time.
+The rule that keeps this honest: SQL lives only in `db.py` (writes) and `retrieve.py` (search), and nothing outside `embeddings.py` and `answer.py` talks to Voyage or Anthropic. That makes the database, embedding model and generator swappable one file at a time.
 
 ## Milestones and schedule
 

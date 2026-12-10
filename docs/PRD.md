@@ -1,6 +1,6 @@
 # PRD: Citewise v1
 
-Status: draft for review · Owner: Josh · Last updated: 2026-12-05
+Status: draft for review · Owner: Josh · Last updated: 2026-12-10
 Source plan: [Citewise RAG Pipeline Plan](https://claude.ai/artifact/GTWupi9QKBXvpG4Unib5tm). Setup checklist: `SETUP_NEXT_STEPS (1).md`.
 
 ## Objective
@@ -57,24 +57,25 @@ supabase link --project-ref <ref>  # once per clone
 supabase migration new <name>      # new empty migration file
 supabase db push --remote          # apply pending migrations to the linked project (CLI v3 defaults to local)
 python scripts/smoke_test.py       # DB, Voyage and Claude all answer
+python scripts/ingest.py data/<file>.pdf   # store one PDF for DEV_OWNER_ID (Voyage + DB); a rerun is a no-op
 pytest                             # all tests
 pytest tests/test_chunking.py::test_never_crosses_page   # one test
 claude mcp list                    # Supabase MCP shows "✔ Connected"
 ```
 
-Ingest, ask and eval commands get added here as their scripts land.
+Ask and eval commands get added here as their scripts land.
 
 ## Project structure
 
 ```
 citewise/
   config.py       # every tunable: chunk size, overlap, k, RRF constant, model names, DEV_OWNER_ID
-  db.py           # connection and query helpers
+  db.py           # connection and every write query (documents, chunks)
   extract.py      # extract_pages(path) -> list[Page]
   chunking.py     # chunk_pages(pages) -> list[Chunk]
   embeddings.py   # embed_documents(texts), embed_query(text)        (only Voyage caller)
-  ingest.py       # ingest_pdf(path, owner_id) -> document_id
-  retrieve.py     # retrieve(query, owner_id, mode, k) -> list[RetrievedChunk]   (only SQL outside sql/)
+  ingest.py       # ingest_pdf(path, owner_id) -> IngestResult (id, new or existing, counts, warnings)
+  retrieve.py     # retrieve(query, owner_id, mode, k) -> list[RetrievedChunk]   (all search SQL)
   answer.py       # generate(question, chunks) -> Answer; verify_citations(...)  (only Anthropic caller)
   pipeline.py     # ask(question, owner_id, mode) -> Result   — the single entry point
 evals/            # golden.json, run_evals.py, baseline.json
@@ -122,7 +123,7 @@ def chunk_pages(pages: list[Page]) -> list[Chunk]:
 
 ## Boundaries
 
-- **Always:** keep `.env.example` in sync with every variable read; keep `owner_id` on every table, filtered by `config.DEV_OWNER_ID` until auth exists; run `pytest` before committing; put schema changes in a `supabase/migrations/` file and query SQL in `retrieve.py`.
+- **Always:** keep `.env.example` in sync with every variable read; keep `owner_id` on every table, filtered by `config.DEV_OWNER_ID` until auth exists; run `pytest` before committing; put schema changes in a `supabase/migrations/` file, write SQL in `db.py` and search SQL in `retrieve.py`.
 - **Ask first:** adding any dependency beyond anthropic, voyageai, psycopg, pypdf, cryptography, fonttools, python-dotenv, pytest, langchain-text-splitters and tokenizers; schema changes; applying SQL to the database (through MCP or otherwise); starting the next setup or build step.
 - **Never:** read, print, echo or commit `.env` or any key; write code before the owner says go; call Voyage or Anthropic outside `embeddings.py` and `answer.py`; run DDL that isn't in a migration file; apply migrations from app code or a Vercel build step; reintroduce Tiger Data or Timescale.
 
@@ -157,12 +158,12 @@ def chunk_pages(pages: list[Page]) -> list[Chunk]:
 
 Resolved 2026-11-21: schema migrations live in `supabase/migrations/` and are applied with the Supabase CLI (Option B in the MCP spec). This replaces the setup plan's `sql/` directory for schema files.
 
-Resolved 2026-12-05, for the ingest spec to carry out:
+Resolved 2026-12-05. Status after the ingest spec (2026-12-10):
 
 - **Unreadable characters** (labels such as `[math letter or digit]`, counted in `Page.unreadable`; `docs/decisions/002-fonttools-for-broken-character-maps.md`) are reported three ways. None of them needs a schema change.
-  1. An upload summary lists them per page, alongside the empty pages.
-  2. A citation whose passage holds a label carries a note saying so.
-  3. The generation prompt tells Claude that a label marks a missing character, so it mustn't guess the character.
+  1. An upload summary lists them per page, alongside the empty pages. **Done:** `scripts/ingest.py` prints them.
+  2. A citation whose passage holds a label carries a note saying so. *Open: `answer.py`.*
+  3. The generation prompt tells Claude that a label marks a missing character, so it mustn't guess the character. *Open: `answer.py`.*
 - **Page numbers in citations:** citations show the PDF's own page label, e.g. "iii" or "247", from pypdf's `reader.page_labels`. pypdf returns "1", "2", … for PDFs that define no labels. The physical position is stored too, for opening the PDF at the right page.
-  - This needs a `page_label` column on `chunks`, a migration.
-  - `Page.number`'s comment ("as a reader would cite it") must change when the label is added.
+  - **Done:** `chunks.page_label` (migration `20261208071412_add_chunks_page_label.sql`), filled from `Page.label`.
+  - **Done:** `Page.number`'s comment now says "1-based physical position in the PDF".

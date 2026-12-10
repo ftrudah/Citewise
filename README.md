@@ -2,7 +2,7 @@
 
 Citewise answers questions about PDFs you upload, cites the exact passage behind each claim, and scores its own answer quality with evals that run on every change.
 
-> Status: early setup. No application code yet. See [docs/PRD.md](docs/PRD.md) for scope and the definition of done.
+> Status: in progress. Ingestion works (`python scripts/ingest.py data/<file>.pdf` stores one PDF); retrieval, answers and evals are not built yet. See [docs/PRD.md](docs/PRD.md) for scope and the definition of done.
 
 ## How it works (planned)
 
@@ -56,6 +56,7 @@ Schema changes still go through `supabase db push --remote`, not the MCP server.
 
 - [PRD](docs/PRD.md): goals, scope, decisions, success criteria
 - [Supabase MCP spec](docs/specs/supabase-mcp.md): connecting Claude Code to the database
+- [Ingest spec](docs/specs/ingest.md): hashing, embedding and storing one PDF
 
 ## Testing
 

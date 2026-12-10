@@ -22,13 +22,13 @@ def numbered(prefix, n):
 
 def test_short_page_gives_one_chunk():
     text = numbered("w", 10)
-    chunks = chunk_pages([Page(1, text)], chunk_tokens=50, count_tokens=words)
+    chunks = chunk_pages([Page(1, "1", text)], chunk_tokens=50, count_tokens=words)
     assert chunks == [Chunk(page=1, chunk_index=0, content=text, token_count=10)]
 
 
 def test_long_page_splits_with_overlap():
     chunks = chunk_pages(
-        [Page(1, numbered("w", 120))], chunk_tokens=50, overlap=10, count_tokens=words
+        [Page(1, "1", numbered("w", 120))], chunk_tokens=50, overlap=10, count_tokens=words
     )
     assert len(chunks) > 1
     assert all(c.token_count <= 50 for c in chunks)
@@ -45,13 +45,13 @@ def test_long_page_splits_with_overlap():
 def test_paragraph_breaks_are_preferred():
     first, second = numbered("a", 30), numbered("b", 30)
     chunks = chunk_pages(
-        [Page(1, f"{first}\n\n{second}")], chunk_tokens=40, overlap=0, count_tokens=words
+        [Page(1, "1", f"{first}\n\n{second}")], chunk_tokens=40, overlap=0, count_tokens=words
     )
     assert [c.content for c in chunks] == [first, second]
 
 
 def test_chunks_never_cross_pages_and_index_is_continuous():
-    pages = [Page(1, numbered("p", 60)), Page(2, ""), Page(3, numbered("q", 60))]
+    pages = [Page(1, "1", numbered("p", 60)), Page(2, "2", ""), Page(3, "3", numbered("q", 60))]
     chunks = chunk_pages(pages, chunk_tokens=20, overlap=5, count_tokens=words)
 
     assert 2 not in {c.page for c in chunks}
@@ -63,7 +63,7 @@ def test_chunks_never_cross_pages_and_index_is_continuous():
     assert [c.chunk_index for c in chunks] == list(range(len(chunks)))
 
 
-@pytest.mark.parametrize("pages", [[], [Page(1, ""), Page(2, "")]])
+@pytest.mark.parametrize("pages", [[], [Page(1, "1", ""), Page(2, "2", "")]])
 def test_no_text_gives_no_chunks(pages):
     assert chunk_pages(pages, count_tokens=words) == []
 
@@ -87,5 +87,5 @@ def test_tokenizer_not_loaded_at_import_or_with_custom_counter(monkeypatch):
     monkeypatch.delitem(sys.modules, "citewise.chunking")
     fresh = importlib.import_module("citewise.chunking")
 
-    chunks = fresh.chunk_pages([Page(1, "a b c")], count_tokens=words)
+    chunks = fresh.chunk_pages([Page(1, "1", "a b c")], count_tokens=words)
     assert [c.content for c in chunks] == ["a b c"]
