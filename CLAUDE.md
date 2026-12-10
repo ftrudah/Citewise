@@ -4,12 +4,24 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project state
 
-Citewise answers questions about uploaded PDFs, cites the exact passage behind each claim, and scores itself with evals. It's a Python portfolio project. The package skeleton exists: `citewise/config.py` holds every tunable and loads `.env`, and the other modules (`db`, `extract`, `chunking`, `embeddings`, `ingest`, `retrieve`, `answer`, `pipeline`) are empty. `scripts/smoke_test.py` checks all three services, with unit tests in `tests/test_smoke_test.py`. `evals/` is still empty. Planned interfaces are in the PRD's project structure. Update this file as modules and tests land.
+Citewise answers questions about uploaded PDFs, cites the exact passage behind each claim, and scores itself with evals. It's a Python portfolio project.
+
+- **Done:**
+  - `citewise/config.py` holds every tunable and loads `.env`.
+  - `extract.py` turns a PDF into one `Page` per page. It opens AES-encrypted PDFs and repairs broken character maps (ADRs 001 and 002).
+  - `chunking.py` splits each page into `Chunk`s of at most 500 Voyage tokens that never cross a page break.
+  - The extract-and-chunk spec was finished 2026-12-07; see "Chunk review findings" below.
+- **Scripts:** `scripts/smoke_test.py` checks all three services. `scripts/show_chunks.py` prints a PDF's chunks for review.
+- **Tests:** `tests/test_smoke_test.py`, `test_extract.py`, `test_extract_real_pdfs.py` and `test_chunking.py`.
+- **Still empty:** `db`, `embeddings`, `ingest`, `retrieve`, `answer`, `pipeline` and `evals/`.
+- **Next:** the ingest spec (`ingest.py`: hashing, embedding and storage). It also carries page labels and the unreadable-character warnings (PRD open questions).
+
+Planned interfaces are in the PRD's project structure. Update this file as modules and tests land.
 
 - **Requirements:** `docs/PRD.md`. It's the source of truth for scope, settled decisions, boundaries and success criteria. Read it before planning work.
-- **Feature specs:** `docs/specs/<feature>.md`, one per feature (first: `supabase-mcp.md`).
+- **Feature specs:** `docs/specs/<feature>.md`, one per feature (so far: `supabase-mcp.md`, `extract-and-chunk.md`). Each feature's plan and task list are in `tasks/`; finished ones move to `tasks/archive/`.
 - **Decision records (ADRs):** `docs/decisions/NNN-<title>.md`, numbered in order (first: `001-cryptography-for-aes-pdfs.md`).
-- **Setup progress:** `SETUP_NEXT_STEPS (1).md` (local only). Setup is complete (Steps 1–7, 2026-11-22). Next: `extract.py` and `chunking.py`.
+- **Setup progress:** `SETUP_NEXT_STEPS (1).md` (local only). Setup is complete (Steps 1–7, 2026-11-22).
 - **Full plan:** https://claude.ai/artifact/GTWupi9QKBXvpG4Unib5tm
 
 ## How we work
@@ -17,16 +29,10 @@ Citewise answers questions about uploaded PDFs, cites the exact passage behind e
 - **Spec-driven.** Each feature goes Specify → Plan → Tasks → Implement, and the owner approves each phase before the next starts. Settled decisions in the PRD aren't re-opened.
 - **No code until the owner says go.** Present the step first (what you'll create, any choices), then wait for an explicit yes. One step per approval.
 - **Source-driven** for anything framework- or service-specific (Supabase, MCP, Voyage, Anthropic SDK, Ragas): fetch the official docs page, cite it, and mark anything unverified.
-
-## Skills (run them without being asked)
-
-- Code that uses a framework or service (pypdf, fontTools, Supabase, Voyage, the Anthropic SDK, Ragas): `/source-driven-development` before writing it.
-- New logic or a bug fix: `/test-driven-development`. The tests must fail first, for the right reason.
-- Code that handles untrusted input (uploaded PDFs, model output): `/security-and-hardening`.
-- A new dependency or a decision worth keeping: `/documentation-and-adrs` (ADR in `docs/decisions/`).
-- After each implementation step, before reporting it done: `/code-simplification`, then `/code-review-and-quality`. Fix what they find in the same step.
-- In each step's report, name the skills that ran. Write "n/a" with a reason for any that didn't apply; never skip one silently.
-- These skills run inside an approved step. They don't replace the owner's go-ahead.
+- **Workflow:** `docs/citewise-workflow.md`. Read it at the start of each new stage. Per stage: learn the concept first (`deeptutor` / `/teach`), grill with `interview-me`, then spec → plan → tasks, each approved. Use `/architect` for structural stages (retrieval, API).
+- **Build:** test-first, one task per "go", smallest change. Review with `/blast-radius` before committing, and `/interrogate` for answer and citation work. Also run, without being asked: `/security-and-hardening` for code that handles untrusted input (uploaded PDFs, model output); `/documentation-and-adrs` for a new dependency or a decision worth keeping (ADR in `docs/decisions/`); `/code-simplification` then `/code-review-and-quality` after each step, fixing what they find in the same step. In each step's report, name the skills that ran, with "n/a" and a reason for any that didn't apply.
+- **`answer.py`:** before writing its spec, propose the three adversarial agents in the workflow doc (citation checker, injection attacker, isolation tester) and ask the owner.
+- **Ship:** through no-mistakes with `--skip ci` until CI exists. The repo is public, so PRs must not include screenshots or chat summaries.
 
 ## Environment
 
@@ -74,6 +80,7 @@ The owner reviewed `python scripts/show_chunks.py data/docent_handbook_13-14.pdf
 
 - Run tests: `pytest` (config in `pytest.ini`: puts the repo root on `sys.path`, collects `tests/`). Unit tests make no network calls; most use fakes, and some write tiny generated PDFs to pytest's temporary folder. `tests/test_extract_real_pdfs.py` needs three PDFs in git-ignored `data/real-pdfs/` and skips without them (download links in its docstring).
 - Run a single test: `pytest tests/test_smoke_test.py::test_name`
+- Print a PDF's chunks for review: `python scripts/show_chunks.py data/<file>.pdf [--head N]`. It needs no keys or database. The first run downloads the Voyage tokenizer, and `HF_HUB_OFFLINE=1` skips the update check after that.
 - Check that the database, Voyage and Claude all answer: `python scripts/smoke_test.py`. It makes real API calls (a fraction of a cent), stops at the first failure, and never prints secrets.
 - Check MCP servers: `claude mcp list`
 
