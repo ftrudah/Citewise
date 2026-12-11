@@ -70,7 +70,7 @@ Plan: `tasks/plan.md` · Spec: `docs/specs/retrieve.md` · Previous: `tasks/arch
 
 - [ ] **T9: docs (Claude)**
   - CLAUDE.md: "Project state" (retrieve done, the next stage), "Commands" (`evals/hit_rate.py`), "Tests".
-  - PRD: project structure (`evals/hit_rate.py`), Commands, and the new milestone date the owner sets.
+  - PRD: project structure (`evals/hit_rate.py`) and Commands. (The milestone date was set to 2026-12-20 at plan approval.)
   - Spec: tick its success criteria and record the T8 numbers. README status if it lists stages.
   - Files: `CLAUDE.md`, `docs/PRD.md`, `docs/specs/retrieve.md`, `README.md`
 

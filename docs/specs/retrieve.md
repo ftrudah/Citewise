@@ -227,4 +227,4 @@ python evals/hit_rate.py [--misses]                                             
 
 ## Follow-ups
 
-- **Milestone slip:** "Hybrid search compared on the golden set" was due 2026-12-11. The owner decides a new date for the PRD's Milestones table when the plan is approved.
+- **Milestone slip:** resolved 2026-12-11. The owner moved the milestone to 2026-12-20 when the plan was approved (PRD, Milestones).

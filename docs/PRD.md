@@ -1,6 +1,6 @@
 # PRD: Citewise v1
 
-Status: draft for review · Owner: Josh · Last updated: 2026-12-10
+Status: draft for review · Owner: Josh · Last updated: 2026-12-11
 Source plan: [Citewise RAG Pipeline Plan](https://claude.ai/artifact/GTWupi9QKBXvpG4Unib5tm). Setup checklist: `SETUP_NEXT_STEPS (1).md`.
 
 ## Objective
@@ -143,7 +143,7 @@ def chunk_pages(pages: list[Page]) -> list[Chunk]:
 | Dates | Milestone |
 |---|---|
 | Nov 14–21 | Setup, then core script: one PDF in, a cited answer out; first 20 golden questions drafted |
-| Nov 22–Dec 11 | Hybrid search compared on the golden set (kept light for the Dec 11 Java final) |
+| Nov 22–Dec 20 | Hybrid search compared on the golden set (kept light for the Dec 11 Java final). Moved from Dec 11 to Dec 20 on 2026-12-11, when retrieval started late. |
 | Dec 12–Jan 10 | FastAPI endpoints, a minimal Python UI, Ragas, the CI gate, per-user isolation, deployment |
 
 ## Open questions

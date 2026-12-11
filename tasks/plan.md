@@ -1,6 +1,6 @@
 # Plan: retrieve (vector, keyword, hybrid with RRF)
 
-Spec: `docs/specs/retrieve.md` (approved 2026-12-11). Task list: `tasks/todo.md`. Previous plans are in `tasks/archive/`.
+Status: approved 2026-12-11. Spec: `docs/specs/retrieve.md` (approved 2026-12-11). Task list: `tasks/todo.md`. Previous plans are in `tasks/archive/`.
 
 ## Starting point (verified 2026-12-11)
 
