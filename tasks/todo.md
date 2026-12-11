@@ -39,7 +39,7 @@ Plan: `tasks/plan.md` · Spec: `docs/specs/retrieve.md` · Previous: `tasks/arch
 
 **Checkpoint after T4:** all three modes work on the live handbook; full `pytest` passes; owner review before the golden-set tasks continue.
 
-- [ ] **T5: `evals/hit_rate.py` pure functions, test-first (Claude)**
+- [x] **T5: `evals/hit_rate.py` pure functions, test-first (Claude)**
   - Tests first (`tests/test_hit_rate.py`):
     - `is_hit` finds a quote that a line break splits in the chunk (whitespace collapsed);
     - a wrong page label or a wrong filename is a miss;
