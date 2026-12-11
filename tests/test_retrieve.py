@@ -161,8 +161,8 @@ def test_rrf_with_an_empty_leg_keeps_the_other_order():
 
 
 def test_hybrid_embeds_once_asks_each_leg_for_candidates_and_fuses(fakes, keyword_leg):
-    embed, connect, vector_calls, vector_rows = fakes
-    keyword_calls, keyword_rows = keyword_leg
+    embed, connect, vector_calls, _ = fakes
+    keyword_calls, _ = keyword_leg
 
     result = retrieve.retrieve("patient history", OWNER, "hybrid", 3, embed=embed, connect=connect)
 
@@ -170,7 +170,8 @@ def test_hybrid_embeds_once_asks_each_leg_for_candidates_and_fuses(fakes, keywor
     assert vector_calls == [(connect.conn, [0.1, 0.2], OWNER, config.CANDIDATES_PER_LEG)]
     assert keyword_calls == [(connect.conn, "patient history", OWNER, config.CANDIDATES_PER_LEG)]
     assert connect.opened == 1
-    assert result == retrieve.rrf([vector_rows, keyword_rows], 3)
+    assert ids(result) == [5, 7, 2]
+    assert [c.score for c in result] == pytest.approx([1 / 61, 1 / 61, 1 / 62])
 
 
 def test_hybrid_with_no_keyword_matches_returns_the_vector_order(fakes, keyword_leg):
