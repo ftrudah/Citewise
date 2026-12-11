@@ -8,7 +8,7 @@ Plan: `tasks/plan.md` · Spec: `docs/specs/retrieve.md` · Previous: `tasks/arch
   - Verify: `pytest tests/test_embeddings.py`, then the full `pytest`, with no network.
   - Files: `citewise/embeddings.py`, `tests/test_embeddings.py`
 
-- [ ] **T2: `retrieve.py`: validation, `RetrievedChunk`, vector leg, test-first (Claude)**
+- [x] **T2: `retrieve.py`: validation, `RetrievedChunk`, vector leg, test-first (Claude)**
   - Tests first (`tests/test_retrieve.py`), with a fake `embed`, a fake `connect` and the vector leg monkeypatched to canned rows:
     - every `ValueError` case (empty, whitespace-only, over `MAX_QUERY_CHARS`, NUL, unknown mode, `k < 1`) raises with neither `embed` nor `connect` called;
     - vector mode embeds once and asks the leg for `k` rows, returning them in order.
