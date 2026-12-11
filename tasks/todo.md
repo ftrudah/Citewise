@@ -17,7 +17,7 @@ Plan: `tasks/plan.md` · Spec: `docs/specs/retrieve.md` · Previous: `tasks/arch
   - Verify: the full `pytest` with no network; the live check passes. `/security-and-hardening` runs.
   - Files: `citewise/config.py`, `citewise/retrieve.py`, `tests/test_retrieve.py`
 
-- [ ] **T3: keyword leg, test-first (Claude)**
+- [x] **T3: keyword leg, test-first (Claude)**
   - Tests first: keyword mode never calls `embed` and asks the leg for `k` rows; a leg returning `[]` gives `[]`.
   - Then write `_keyword_leg` with the spec's SQL (two-argument `to_tsvector` and `websearch_to_tsquery`, the query bound as a parameter, `order by score desc, c.id`) and enable keyword mode.
   - Live check: a handbook term returns rows; `"what is it"` returns `[]` and no error. If `@@` errors on the empty query, stop and ask (the plan's fallback is a `numnode` check).

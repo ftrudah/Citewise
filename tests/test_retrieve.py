@@ -47,6 +47,18 @@ def fakes(monkeypatch):
     return embed, connect, leg_calls, rows
 
 
+@pytest.fixture
+def keyword_leg(monkeypatch):
+    calls, result = [], [chunk(5, 0.4), chunk(2, 0.1)]
+
+    def fake_keyword_leg(conn, query, owner_id, n):
+        calls.append((conn, query, owner_id, n))
+        return result
+
+    monkeypatch.setattr(retrieve, "_keyword_leg", fake_keyword_leg)
+    return calls, result
+
+
 @pytest.mark.parametrize(
     "query, mode, k",
     [
@@ -54,6 +66,7 @@ def fakes(monkeypatch):
         ("   \n\t", "vector", 5),
         ("a" * (config.MAX_QUERY_CHARS + 1), "vector", 5),
         ("a\x00b", "vector", 5),
+        ("museum \ud800", "vector", 5),  # lone surrogate: psycopg can't encode it as UTF-8
         ("museum", "semantic", 5),
         ("museum", "vector", 0),
         ("museum", "vector", -1),
@@ -85,9 +98,27 @@ def test_vector_mode_embeds_once_and_asks_the_leg_for_k(fakes):
     assert result == rows
 
 
-@pytest.mark.parametrize("mode", ["keyword", "hybrid"])
-def test_keyword_and_hybrid_not_built_yet(fakes, mode):  # temporary: T3 and T4 replace this
+def test_keyword_mode_never_embeds_and_asks_the_leg_for_k(fakes, keyword_leg):
+    embed, connect, _, _ = fakes
+    calls, rows = keyword_leg
+
+    result = retrieve.retrieve("docent training", OWNER, "keyword", 3, embed=embed, connect=connect)
+
+    assert embed.calls == []
+    assert calls == [(connect.conn, "docent training", OWNER, 3)]
+    assert result == rows
+
+
+def test_keyword_mode_with_no_matches_returns_empty(fakes, keyword_leg):
+    embed, connect, _, _ = fakes
+    _, rows = keyword_leg
+    rows.clear()  # the leg finds nothing, as for a stopword-only query
+
+    assert retrieve.retrieve("what is it", OWNER, "keyword", embed=embed, connect=connect) == []
+
+
+def test_hybrid_not_built_yet(fakes):  # temporary: T4 replaces this
     embed, connect, _, _ = fakes
 
     with pytest.raises(NotImplementedError):
-        retrieve.retrieve("museum", OWNER, mode, embed=embed, connect=connect)
+        retrieve.retrieve("museum", OWNER, "hybrid", embed=embed, connect=connect)

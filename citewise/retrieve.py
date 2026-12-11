@@ -34,12 +34,19 @@ def retrieve(
         raise ValueError(f"query is over {config.MAX_QUERY_CHARS} characters")
     if "\x00" in query:  # Postgres text rejects NUL, and only after Voyage was paid
         raise ValueError("query contains a NUL character")
+    try:
+        query.encode("utf-8")
+    except UnicodeEncodeError:  # a lone surrogate: psycopg fails on it, after Voyage in hybrid mode
+        raise ValueError("query is not valid text") from None
     if mode not in get_args(Mode):
         raise ValueError(f"unknown mode {mode!r}")
     if k < 1:
         raise ValueError("k must be at least 1")
-    if mode != "vector":
-        raise NotImplementedError(f"{mode} mode arrives in a later task")
+    if mode == "hybrid":
+        raise NotImplementedError("hybrid mode arrives in T4")
+    if mode == "keyword":
+        with connect() as conn:
+            return _keyword_leg(conn, query, owner_id, k)
 
     vector = embed(query)  # before connecting, so no connection is held during the Voyage call
     with connect() as conn:
@@ -56,5 +63,21 @@ def _vector_leg(conn: psycopg.Connection, vector: list[float], owner_id: UUID, n
         " order by c.embedding <=> %(q)s::extensions.vector, c.id"
         " limit %(n)s",
         {"q": db._vector_literal(vector), "owner": owner_id, "n": n},
+    ).fetchall()
+    return [RetrievedChunk(*row) for row in rows]
+
+
+def _keyword_leg(conn: psycopg.Connection, query: str, owner_id: UUID, n: int) -> list[RetrievedChunk]:
+    # Two-argument forms pin the configuration, and a later GIN index can use the same expression.
+    rows = conn.execute(
+        "select c.id, c.document_id, d.filename, c.page, c.page_label, c.content,"
+        " ts_rank_cd(to_tsvector('english', c.content), q) as score"
+        " from public.chunks c"
+        " join public.documents d on d.id = c.document_id and d.owner_id = c.owner_id,"
+        " websearch_to_tsquery('english', %(query)s) q"
+        " where c.owner_id = %(owner)s and to_tsvector('english', c.content) @@ q"
+        " order by score desc, c.id"
+        " limit %(n)s",
+        {"query": query, "owner": owner_id, "n": n},
     ).fetchall()
     return [RetrievedChunk(*row) for row in rows]

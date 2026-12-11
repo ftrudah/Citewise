@@ -13,7 +13,7 @@ This covers the PRD's retrieval row: a vector leg, a keyword leg (`websearch_to_
 2. Vector mode embeds the question with `input_type="query"` and ranks by cosine distance (`<=>`).
 3. Keyword mode makes no Voyage call. It matches `to_tsvector('english', content) @@ websearch_to_tsquery('english', query)` and ranks by `ts_rank_cd`.
 4. Hybrid takes `config.CANDIDATES_PER_LEG` (20) from each leg, fuses them with RRF (`config.RRF_K` = 60), and keeps the top `k`.
-5. A bad input raises `ValueError` before any Voyage call or SQL: an empty or whitespace-only query, a query over `config.MAX_QUERY_CHARS`, a query containing NUL, an unknown mode, or `k < 1`.
+5. A bad input raises `ValueError` before any Voyage call or SQL: an empty or whitespace-only query, a query over `config.MAX_QUERY_CHARS`, a query containing NUL, a query that isn't valid UTF-8 (a lone surrogate), an unknown mode, or `k < 1`.
 6. A stopword-only query is not an error. Keyword mode returns `[]`, and hybrid returns the vector leg's order.
 7. `python evals/hit_rate.py` prints one table with hit rate at 5 for each mode, over the answerable questions in `evals/golden.json`.
 8. Unit tests need no network, no API keys and no database.
@@ -34,7 +34,7 @@ Settled in the 2026-12-11 grill (owner-approved restate), unless marked as comin
 | Keyword normalization | `ts_rank_cd` with normalization 0, the default, which "ignores the document length". Chunks are at most 500 tokens, so length varies little. Revisit with evals if needed. |
 | Empty query | `ValueError` before any call. Embedding nothing costs money and is a caller error. |
 | Stopword-only query | Not an error. Keyword mode returns `[]`; in hybrid the keyword leg adds nothing, so RRF ranks only the vector leg. There's no special-case code, only a test. `answer.py` later turns `[]` into "the document doesn't contain this" (user story 3). |
-| Query size | `config.MAX_QUERY_CHARS = 1000`; a longer query raises `ValueError` before Voyage. This bounds cost from untrusted input; voyage-4's own context is 32,000 tokens. NUL raises `ValueError` too, because Postgres `text` rejects it and the error would otherwise come after Voyage was paid. |
+| Query size | `config.MAX_QUERY_CHARS = 1000`; a longer query raises `ValueError` before Voyage. This bounds cost from untrusted input; voyage-4's own context is 32,000 tokens. NUL raises `ValueError` too, because Postgres `text` rejects it and the error would otherwise come after Voyage was paid. So does a lone surrogate (a `str` that can't be encoded as UTF-8): psycopg raises `UnicodeEncodeError` on it, which in hybrid mode comes after Voyage was paid (found by `/blast-radius` on T2, checked live; added with owner approval at T3, 2026-12-11). |
 | `embed_query` | New in `embeddings.py`, which stays the only Voyage caller. It shares the cached `_client()`. |
 | Starter golden set | In this stage, scored only with hit rate at 5: about 10 answerable questions plus 2–3 unanswerable ones, in `evals/golden.json`. Ragas, the judge, the full 20+ questions and the CI gate stay in the Evals stage. |
 | Golden source PDF | A new, **openly licensed** PDF picked in a plan task: public domain (e.g. a US federal government report) or CC-BY / CC-BY-SA, so its quotes can sit in a public repo. Ideally its pages run over 500 tokens, which exercises the line-split finding from the chunk review. **Never** the docent handbook or the WPS/PDFBox test PDFs: their licenses are unknown. |
