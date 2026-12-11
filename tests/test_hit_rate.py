@@ -4,6 +4,7 @@ from uuid import UUID
 
 import pytest
 
+from citewise import config
 from citewise.retrieve import RetrievedChunk
 from evals import hit_rate
 
@@ -113,3 +114,101 @@ def test_golden_problems_catches_bad_entries():
     assert golden_problems(bad) == [
         "no source.filename", "duplicate id q01", "q01: page_label is not a string", "q01: empty quote",
     ]
+
+
+MAIN_GOLDEN = {
+    "source": {"filename": GOLDEN_FILE},
+    "questions": [
+        {"id": "q01", "question": "first?", "page_label": "1", "quote": "alpha beta"},
+        {"id": "q02", "question": "second?", "page_label": "2", "quote": "gamma delta"},
+        {"id": "u01", "question": "none?", "answerable": False},
+    ],
+}
+CHUNK_TEXT = "UNTRUSTED CHUNK TEXT alpha beta"
+
+
+class FakeRetrieve:
+    """Vector finds q01 only; AND keyword finds nothing; every other row finds both."""
+
+    def __init__(self):
+        self.calls = []
+
+    def __call__(self, question, owner_id, mode, *, any_term, embed):
+        self.calls.append((question, owner_id, mode, any_term, embed))
+        if mode == "keyword" and not any_term:
+            return []
+        q01 = [chunk(1, "1", CHUNK_TEXT), chunk(9, "7", "other doc", filename="handbook.pdf")]
+        if mode == "hybrid" and any_term:  # a miss whose page label carries a terminal escape
+            q01 = [RetrievedChunk(4, DOC, GOLDEN_FILE, 4, "4\x1b[2J", "x", 0.5)]
+        q02 = [chunk(2, "2", "gamma delta")]
+        if mode == "vector":
+            q02 = [chunk(3, "5", "no answer here"), chunk(8, "7", "other doc", filename="handbook.pdf")]
+        return q01 if question == "first?" else q02
+
+
+@pytest.fixture
+def run_main(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "golden.json"
+    path.write_text(json.dumps(MAIN_GOLDEN), encoding="utf-8")
+    monkeypatch.setattr(hit_rate, "GOLDEN_PATH", path)
+    fake = FakeRetrieve()
+    monkeypatch.setattr(hit_rate, "retrieve", fake)
+
+    def run(*argv):
+        hit_rate.main(list(argv))
+        return capsys.readouterr().out, fake
+
+    return run
+
+
+def test_main_prints_one_row_per_mode_with_counts(run_main):
+    out, _ = run_main()
+    lines = out.splitlines()
+
+
+    assert f"{GOLDEN_FILE}, 2 answerable (1 unanswerable skipped)" in lines[0]
+    rows = {line.split()[0]: line.split()[1:] for line in lines[2:]}
+    assert rows == {
+        "vector": ["0.50", "1/2"],
+        "keyword": ["0.00", "0/2"],
+        "keyword-any": ["1.00", "2/2"],
+        "hybrid": ["1.00", "2/2"],
+        "hybrid-any": ["0.50", "1/2"],
+    }
+
+
+def test_main_asks_each_answerable_question_once_per_row_with_one_shared_embed(run_main):
+    _, fake = run_main()
+
+    assert [(q, mode, any_term) for q, _, mode, any_term, _ in fake.calls] == [
+        (q, mode, any_term)
+        for mode, any_term in [("vector", False), ("keyword", False), ("keyword", True), ("hybrid", False), ("hybrid", True)]
+        for q in ["first?", "second?"]
+    ]
+    assert {owner for _, owner, _, _, _ in fake.calls} == {config.DEV_OWNER_ID}
+    assert len({id(embed) for *_, embed in fake.calls}) == 1
+
+
+def test_misses_lists_ids_and_page_labels_never_chunk_text(run_main):
+    out, _ = run_main("--misses")
+
+    assert "vector: q02 got 5, handbook.pdf:7" in out
+    assert "keyword: q01 got nothing; q02 got nothing" in out
+    assert "keyword-any:" not in out  # rows with no misses print nothing
+    assert "\x1b" not in out and "hybrid-any: q01 got 4" in out
+    assert "UNTRUSTED CHUNK TEXT" not in out and "no answer here" not in out
+
+
+def test_main_errors_are_one_line_without_secrets(run_main, monkeypatch, capsys):
+    monkeypatch.setattr(config, "DATABASE_URL", "postgresql://user:hunter2@db.example/postgres")
+
+    def failing(*args, **kwargs):
+        raise RuntimeError("connection failed for user:hunter2\nsecond line")
+
+    monkeypatch.setattr(hit_rate, "retrieve", failing)
+    with pytest.raises(SystemExit) as exit_info:
+        hit_rate.main([])
+
+    err = capsys.readouterr().err
+    assert exit_info.value.code == 1
+    assert "hunter2" not in err and err.count("\n") == 1 and "RuntimeError" in err

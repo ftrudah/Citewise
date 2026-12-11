@@ -64,7 +64,11 @@ Plan: `tasks/plan.md` · Spec: `docs/specs/retrieve.md` · Previous: `tasks/arch
   - Verify: every answerable entry hits its own page; the owner approves each question. `/security-and-hardening` checks that no quote carries instructions or control characters.
   - Files: `evals/golden.json`
 
-- [ ] **T8: `hit_rate.py` main + the live run (Claude, owner watches)**
+- [x] **T8: `hit_rate.py` main + the live run (Claude, owner watches)**
+  - **Live run 2026-12-11** (`python evals/hit_rate.py`, CDC golden set, 11 answerable, top 5): vector 1.00 (11/11); keyword AND 0.00 (0/11); keyword OR 0.55 (6/11); hybrid AND 1.00 (11/11); hybrid OR 0.91 (10/11, loses q08).
+  - Hybrid AND equals vector here only because its keyword leg is empty for every question. Vector already scores 11/11, so this set is too small to show hybrid helping; more questions (or a second PDF) would.
+  - **Owner decision 2026-12-11: switch keyword search to OR.** T9 makes OR the only behavior (exclusions ANDed back in, `any_term` flag and the `-any` rows removed) and records it in the spec.
+  - OR has a known limit: a -exclusion no longer excludes (`falls -dementia` returned 2 dementia chunks). If OR is kept, T9 must AND the exclusions back in before removing the `any_term` flag.
   - **Owner decision 2026-12-11:** also score an OR-based keyword search beside the current AND one (and hybrid with it), then pick which the spec keeps. Why: AND keyword finds 0/11 golden questions, because every natural question has at least one word its page lacks (e.g. "signal", "count"). The spec lists text-search changes as Ask first.
   - Test first: `main` with `retrieve` faked prints the table and the skipped count.
   - Then write `main()` (`--misses` lists question ids and the page labels retrieved, never chunk text), and run `python evals/hit_rate.py`.
