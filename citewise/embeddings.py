@@ -35,3 +35,17 @@ def embed_documents(texts: list[str], client: "voyageai.Client | None" = None) -
             raise RuntimeError(f"Voyage returned {len(response.embeddings)} vectors for {len(batch)} texts")
         vectors.extend(response.embeddings)
     return vectors
+
+
+def embed_query(text: str, client: "voyageai.Client | None" = None) -> list[float]:
+    """One EMBEDDING_DIM vector for a search question (input_type="query")."""
+    if client is None:
+        client = _client()
+    response = client.embed(
+        [text],
+        model=config.EMBEDDING_MODEL,
+        input_type="query",
+        output_dimension=config.EMBEDDING_DIM,
+        truncation=False,
+    )
+    return response.embeddings[0]

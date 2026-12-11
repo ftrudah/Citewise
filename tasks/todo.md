@@ -2,7 +2,7 @@
 
 Plan: `tasks/plan.md` · Spec: `docs/specs/retrieve.md` · Previous: `tasks/archive/`
 
-- [ ] **T1: `embed_query`, test-first (Claude)**
+- [x] **T1: `embed_query`, test-first (Claude)**
   - Tests first (`tests/test_embeddings.py`), with the existing fake client: one text goes out with `model`, `input_type="query"`, `output_dimension` and `truncation=False`, and one vector comes back. Run it and see it fail.
   - Then write `embed_query(text, client=None)` in `embeddings.py`, sharing `_client()`.
   - Verify: `pytest tests/test_embeddings.py`, then the full `pytest`, with no network.

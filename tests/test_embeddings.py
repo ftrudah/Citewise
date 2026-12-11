@@ -99,3 +99,32 @@ def test_empty_input_returns_empty_and_needs_no_client(no_real_client, monkeypat
 
     assert module.embed_documents([]) == []
     assert created == []
+
+
+def test_embed_query_sends_one_text_as_query():
+    client = FakeClient()
+
+    vector = embeddings.embed_query("7", client=client)
+
+    assert client.calls == [
+        (
+            ["7"],
+            {
+                "model": config.EMBEDDING_MODEL,
+                "input_type": "query",
+                "output_dimension": config.EMBEDDING_DIM,
+                "truncation": False,
+            },
+        )
+    ]
+    assert vector == [7.0]
+
+
+def test_embed_query_shares_the_cached_client(no_real_client, monkeypatch):
+    module, created = no_real_client
+    monkeypatch.setattr(config, "VOYAGE_API_KEY", "test-key")
+
+    module.embed_documents(["1"])
+    module.embed_query("2")
+
+    assert created == [{"api_key": "test-key", "max_retries": config.EMBED_MAX_ATTEMPTS}]
