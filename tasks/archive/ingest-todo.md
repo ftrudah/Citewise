@@ -57,7 +57,7 @@ Plan: `tasks/plan.md` · Spec: `docs/specs/ingest.md` · Previous: `tasks/archiv
   - Done 2026-12-10. No ADR for the vector text-literal route (owner: the spec records it). The claude.ai copy of the plan gets the same edits after the owner sees the repo diff.
   - Files: `docs/PRD.md`, `Citewise RAG Pipeline Plan.md`, `CLAUDE.md`, `docs/specs/ingest.md`
 
-- [ ] **T7: ship (Claude, after you say go)**
+- [x] **T7: ship (Claude, after you say go)**
   - `/blast-radius`. Show the staged list first: no PDFs, `.env` or `__pycache__`. Then no-mistakes with `--skip ci` → PR → owner merges.
   - Local `main`'s `e854310` isn't on `origin` yet, and this branch carries it. Mention that in the PR.
   - Files: none
