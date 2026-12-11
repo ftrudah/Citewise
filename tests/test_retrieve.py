@@ -117,8 +117,68 @@ def test_keyword_mode_with_no_matches_returns_empty(fakes, keyword_leg):
     assert retrieve.retrieve("what is it", OWNER, "keyword", embed=embed, connect=connect) == []
 
 
-def test_hybrid_not_built_yet(fakes):  # temporary: T4 replaces this
-    embed, connect, _, _ = fakes
+def ids(chunks):
+    return [c.chunk_id for c in chunks]
 
-    with pytest.raises(NotImplementedError):
-        retrieve.retrieve("museum", OWNER, "hybrid", embed=embed, connect=connect)
+
+def test_rrf_lesson_example_chunk_in_both_legs_wins():
+    vector = [chunk(14, 0.9), chunk(9, 0.8)]
+    keyword = [chunk(9, 3.0), chunk(1, 2.0), chunk(14, 1.0)]
+
+    fused = retrieve.rrf([vector, keyword], k=5)
+
+    assert ids(fused)[:2] == [9, 14]
+    assert fused[0].score == pytest.approx(1 / 62 + 1 / 61)
+    assert fused[1].score == pytest.approx(1 / 61 + 1 / 63)
+
+
+def test_rrf_chunk_in_one_leg_scores_one_over_rrf_k_plus_rank():
+    fused = retrieve.rrf([[chunk(4, 0.9), chunk(8, 0.5)], [chunk(4, 1.0)]], k=5)
+
+    assert ids(fused) == [4, 8]
+    assert fused[1].score == pytest.approx(1 / (config.RRF_K + 2))
+
+
+def test_rrf_ties_break_by_chunk_id():
+    fused = retrieve.rrf([[chunk(30, 0.9)], [chunk(10, 0.1)], [chunk(20, 0.5)]], k=5)
+
+    assert ids(fused) == [10, 20, 30]
+
+
+def test_rrf_keeps_k():
+    leg = [chunk(i, 1.0 - i / 10) for i in range(1, 8)]
+
+    assert ids(retrieve.rrf([leg], k=3)) == [1, 2, 3]
+
+
+def test_rrf_with_an_empty_leg_keeps_the_other_order():
+    vector = [chunk(7, 0.9), chunk(3, 0.8), chunk(5, 0.7)]
+
+    fused = retrieve.rrf([vector, []], k=5)
+
+    assert ids(fused) == [7, 3, 5]
+    assert [c.score for c in fused] == pytest.approx([1 / 61, 1 / 62, 1 / 63])
+
+
+def test_hybrid_embeds_once_asks_each_leg_for_candidates_and_fuses(fakes, keyword_leg):
+    embed, connect, vector_calls, vector_rows = fakes
+    keyword_calls, keyword_rows = keyword_leg
+
+    result = retrieve.retrieve("patient history", OWNER, "hybrid", 3, embed=embed, connect=connect)
+
+    assert embed.calls == ["patient history"]
+    assert vector_calls == [(connect.conn, [0.1, 0.2], OWNER, config.CANDIDATES_PER_LEG)]
+    assert keyword_calls == [(connect.conn, "patient history", OWNER, config.CANDIDATES_PER_LEG)]
+    assert connect.opened == 1
+    assert result == retrieve.rrf([vector_rows, keyword_rows], 3)
+
+
+def test_hybrid_with_no_keyword_matches_returns_the_vector_order(fakes, keyword_leg):
+    embed, connect, _, vector_rows = fakes
+    _, keyword_rows = keyword_leg
+    keyword_rows.clear()  # as for a stopword-only query
+
+    result = retrieve.retrieve("what is it", OWNER, "hybrid", embed=embed, connect=connect)
+
+    assert ids(result) == ids(vector_rows)
+    assert [c.score for c in result] == pytest.approx([1 / 61, 1 / 62])

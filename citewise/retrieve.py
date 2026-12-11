@@ -1,6 +1,6 @@
 """Find the owner's chunks that best match a question. All search SQL lives here."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal, get_args
 from uuid import UUID
 
@@ -42,15 +42,28 @@ def retrieve(
         raise ValueError(f"unknown mode {mode!r}")
     if k < 1:
         raise ValueError("k must be at least 1")
-    if mode == "hybrid":
-        raise NotImplementedError("hybrid mode arrives in T4")
     if mode == "keyword":
         with connect() as conn:
             return _keyword_leg(conn, query, owner_id, k)
 
     vector = embed(query)  # before connecting, so no connection is held during the Voyage call
     with connect() as conn:
-        return _vector_leg(conn, vector, owner_id, k)
+        if mode == "vector":
+            return _vector_leg(conn, vector, owner_id, k)
+        n = config.CANDIDATES_PER_LEG
+        return rrf([_vector_leg(conn, vector, owner_id, n), _keyword_leg(conn, query, owner_id, n)], k)
+
+
+def rrf(legs: list[list[RetrievedChunk]], k: int, rrf_k: int = config.RRF_K) -> list[RetrievedChunk]:
+    """Sum 1 / (rrf_k + rank) over the legs (rank from 1); best first, ties by chunk_id; keep k."""
+    scores: dict[int, float] = {}
+    chunks: dict[int, RetrievedChunk] = {}
+    for leg in legs:
+        for rank, chunk in enumerate(leg, start=1):
+            scores[chunk.chunk_id] = scores.get(chunk.chunk_id, 0.0) + 1 / (rrf_k + rank)
+            chunks.setdefault(chunk.chunk_id, chunk)
+    best = sorted(scores, key=lambda chunk_id: (-scores[chunk_id], chunk_id))[:k]
+    return [replace(chunks[chunk_id], score=scores[chunk_id]) for chunk_id in best]
 
 
 def _vector_leg(conn: psycopg.Connection, vector: list[float], owner_id: UUID, n: int) -> list[RetrievedChunk]:
@@ -76,6 +89,8 @@ def _keyword_leg(conn: psycopg.Connection, query: str, owner_id: UUID, n: int) -
         " join public.documents d on d.id = c.document_id and d.owner_id = c.owner_id,"
         " websearch_to_tsquery('english', %(query)s) q"
         " where c.owner_id = %(owner)s and to_tsvector('english', c.content) @@ q"
+        # A query of only -exclusions matches every other chunk at rank 0; drop those.
+        " and ts_rank_cd(to_tsvector('english', c.content), q) > 0"
         " order by score desc, c.id"
         " limit %(n)s",
         {"query": query, "owner": owner_id, "n": n},

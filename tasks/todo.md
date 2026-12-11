@@ -24,7 +24,7 @@ Plan: `tasks/plan.md` · Spec: `docs/specs/retrieve.md` · Previous: `tasks/arch
   - Verify: the full `pytest` with no network; the live check passes. `/security-and-hardening` runs.
   - Files: `citewise/retrieve.py`, `tests/test_retrieve.py`
 
-- [ ] **T4: `rrf` + hybrid mode, test-first (Claude)**
+- [x] **T4: `rrf` + hybrid mode, test-first (Claude)**
   - Tests first, `rrf` as a pure function:
     - the lesson's example: chunk 9 (#2 vector, #1 keyword) beats chunk 14 (#1, #3);
     - a chunk in one leg scores `1/(60+rank)`;

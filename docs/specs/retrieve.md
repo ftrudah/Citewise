@@ -33,7 +33,7 @@ Settled in the 2026-12-11 grill (owner-approved restate), unless marked as comin
 | RRF ties | Broken by `chunk_id` ascending, so results are deterministic. The legs order ties the same way (`order by <score>, c.id`). |
 | Keyword normalization | `ts_rank_cd` with normalization 0, the default, which "ignores the document length". Chunks are at most 500 tokens, so length varies little. Revisit with evals if needed. |
 | Empty query | `ValueError` before any call. Embedding nothing costs money and is a caller error. |
-| Stopword-only query | Not an error. Keyword mode returns `[]`; in hybrid the keyword leg adds nothing, so RRF ranks only the vector leg. There's no special-case code, only a test. `answer.py` later turns `[]` into "the document doesn't contain this" (user story 3). |
+| Stopword-only query | Not an error, and an exclusion-only query (`-word`) behaves the same. Keyword mode returns `[]`; in hybrid the keyword leg adds nothing, so RRF ranks only the vector leg. There's no special-case code, only a test. `answer.py` later turns `[]` into "the document doesn't contain this" (user story 3). |
 | Query size | `config.MAX_QUERY_CHARS = 1000`; a longer query raises `ValueError` before Voyage. This bounds cost from untrusted input; voyage-4's own context is 32,000 tokens. NUL raises `ValueError` too, because Postgres `text` rejects it and the error would otherwise come after Voyage was paid. So does a lone surrogate (a `str` that can't be encoded as UTF-8): psycopg raises `UnicodeEncodeError` on it, which in hybrid mode comes after Voyage was paid (found by `/blast-radius` on T2, checked live; added with owner approval at T3, 2026-12-11). |
 | `embed_query` | New in `embeddings.py`, which stays the only Voyage caller. It shares the cached `_client()`. |
 | Starter golden set | In this stage, scored only with hit rate at 5: about 10 answerable questions plus 2–3 unanswerable ones, in `evals/golden.json`. Ragas, the judge, the full 20+ questions and the CI gate stay in the Evals stage. |
@@ -106,12 +106,14 @@ from public.chunks c
 join public.documents d on d.id = c.document_id and d.owner_id = c.owner_id,
      websearch_to_tsquery('english', %(query)s) q
 where c.owner_id = %(owner)s and to_tsvector('english', c.content) @@ q
+  and ts_rank_cd(to_tsvector('english', c.content), q) > 0
 order by score desc, c.id
 limit %(n)s
 ```
 
 - The two-argument forms (with `'english'`) pin the configuration, so results don't depend on `default_text_search_config`, and a later GIN index can use the same expression.
 - The query is always a bound parameter, never string-formatted.
+- `ts_rank_cd(...) > 0` drops rows that match only through `-exclusions`: `-zzzqqq` matched all 28 handbook chunks at rank 0, which in hybrid would feed 20 id-ordered chunks into RRF. Found by `/blast-radius` on T3; added with owner approval at T4 (2026-12-11). Checked live: 12 normal and mixed queries (e.g. `patient -history`) kept every match.
 
 ### `config.py` additions
 
