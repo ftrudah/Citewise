@@ -1,6 +1,6 @@
 # Spec: retrieve (vector, keyword, hybrid with RRF)
 
-Status: draft for review · Last updated: 2026-12-11 · Parent: `docs/PRD.md` · Previous: `docs/specs/ingest.md`
+Status: approved 2026-12-11 · Last updated: 2026-12-11 · Parent: `docs/PRD.md` · Previous: `docs/specs/ingest.md`
 
 ## Objective
 
@@ -29,7 +29,7 @@ Settled in the 2026-12-11 grill (owner-approved restate), unless marked as comin
 | Candidates per leg | Hybrid: `config.CANDIDATES_PER_LEG = 20` per leg (already in `config.py`). Vector-only and keyword-only fetch `k` directly. Tune only if an eval shows hybrid missing chunks that ranked 21st or lower in one leg. |
 | Search scope | All of the owner's documents. `retrieve` takes no document filter, matching the PRD signature. |
 | Indexes | None this stage: exact `<=>` ordering, with `to_tsvector` computed in the query, so **no migration**. The 2026-11-22 migration comment says the indexes "arrive in the hybrid-search phase"; this spec deliberately pushes them back. Add HNSW and a GIN index (stored generated `tsvector`) in one migration when the owner has more than 10,000 chunks, or when a leg's query takes over 100 ms on the live project, measured with `explain analyze`. |
-| Where fusion runs (`/architect`, 2026-12-11) | **Each leg is one SQL query in `retrieve.py`, and RRF is a pure Python function.** The alternative, one SQL statement with CTEs and a full outer join, was rejected because the PRD's testing strategy lists "RRF merge" as a unit test that makes no network calls. This reads the PRD's "Hybrid in SQL" as "both legs in SQL". *Owner to confirm.* |
+| Where fusion runs (`/architect`, 2026-12-11) | **Each leg is one SQL query in `retrieve.py`, and RRF is a pure Python function.** The alternative, one SQL statement with CTEs and a full outer join, was rejected because the PRD's testing strategy lists "RRF merge" as a unit test that makes no network calls. This reads the PRD's "Hybrid in SQL" as "both legs in SQL" (owner-approved with the spec, 2026-12-11). |
 | RRF ties | Broken by `chunk_id` ascending, so results are deterministic. The legs order ties the same way (`order by <score>, c.id`). |
 | Keyword normalization | `ts_rank_cd` with normalization 0, the default, which "ignores the document length". Chunks are at most 500 tokens, so length varies little. Revisit with evals if needed. |
 | Empty query | `ValueError` before any call. Embedding nothing costs money and is a caller error. |
