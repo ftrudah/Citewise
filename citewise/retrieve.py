@@ -30,14 +30,10 @@ def retrieve(
     mode: Mode,
     k: int = config.TOP_K,
     *,
-    any_term: bool = False,
     embed=embed_query,
     connect=db.connect,
 ) -> list[RetrievedChunk]:
-    """At most k of the owner's chunks, best first. Bad input raises ValueError before any call.
-
-    any_term (temporary, T8's AND/OR comparison): keyword matching needs any word, not every word.
-    """
+    """At most k of the owner's chunks, best first. Bad input raises ValueError before any call."""
     if not query.strip():
         raise ValueError("query is empty")
     if len(query) > config.MAX_QUERY_CHARS:
@@ -54,14 +50,14 @@ def retrieve(
         raise ValueError("k must be at least 1")
     if mode == "keyword":
         with connect() as conn:
-            return _keyword_leg(conn, query, owner_id, k, any_term)
+            return _keyword_leg(conn, query, owner_id, k)
 
     vector = embed(query)  # before connecting, so no connection is held during the Voyage call
     with connect() as conn:
         if mode == "vector":
             return _vector_leg(conn, vector, owner_id, k)
         n = config.CANDIDATES_PER_LEG
-        return rrf([_vector_leg(conn, vector, owner_id, n), _keyword_leg(conn, query, owner_id, n, any_term)], k)
+        return rrf([_vector_leg(conn, vector, owner_id, n), _keyword_leg(conn, query, owner_id, n)], k)
 
 
 def rrf(legs: list[list[RetrievedChunk]], k: int, rrf_k: int = config.RRF_K) -> list[RetrievedChunk]:
@@ -90,25 +86,24 @@ def _vector_leg(conn: psycopg.Connection, vector: list[float], owner_id: UUID, n
     return [RetrievedChunk(*row) for row in rows]
 
 
-def _keyword_leg(
-    conn: psycopg.Connection, query: str, owner_id: UUID, n: int, any_term: bool = False
-) -> list[RetrievedChunk]:
+def _keyword_leg(conn: psycopg.Connection, query: str, owner_id: UUID, n: int) -> list[RetrievedChunk]:
     # Two-argument forms pin the configuration, and a later GIN index can use the same expression.
     rows = conn.execute(
         "select c.id, c.document_id, d.filename, c.page, c.page_label, c.content,"
         " ts_rank_cd(to_tsvector('english', c.content), q) as score"
         " from public.chunks c"
         " join public.documents d on d.id = c.document_id and d.owner_id = c.owner_id,"
-        # any_term: OR the parsed terms. A stemmed term can't contain " & ", so only operators change.
-        # shortcut: under OR a -exclusion no longer excludes ('fall' | !'dementia'); fix before keeping OR.
-        " (select case when %(any_term)s"
-        "   then replace(websearch_to_tsquery('english', %(query)s)::text, ' & ', ' | ')::tsquery"
-        "   else websearch_to_tsquery('english', %(query)s) end) as t(q)"
+        # Any word or phrase matches (AND matched 0/11 golden questions, T8); every -exclusion still applies.
+        # Splits Postgres's own parsed query, never the raw text: a stemmed term can't contain " & ".
+        " (select concat_ws(' & ',"
+        "   '(' || string_agg(part, ' | ') filter (where part not like '!%%') || ')',"
+        "   string_agg(part, ' & ') filter (where part like '!%%'))::tsquery"
+        "  from unnest(string_to_array(websearch_to_tsquery('english', %(query)s)::text, ' & ')) as part) as t(q)"
         " where c.owner_id = %(owner)s and to_tsvector('english', c.content) @@ q"
         # A query of only -exclusions matches every other chunk at rank 0; drop those.
         " and ts_rank_cd(to_tsvector('english', c.content), q) > 0"
         " order by score desc, c.id"
         " limit %(n)s",
-        {"query": query, "owner": owner_id, "n": n, "any_term": any_term},
+        {"query": query, "owner": owner_id, "n": n},
     ).fetchall()
     return [RetrievedChunk(*row) for row in rows]

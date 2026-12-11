@@ -51,8 +51,8 @@ def fakes(monkeypatch):
 def keyword_leg(monkeypatch):
     calls, result = [], [chunk(5, 0.4), chunk(2, 0.1)]
 
-    def fake_keyword_leg(conn, query, owner_id, n, any_term):
-        calls.append((conn, query, owner_id, n, any_term))
+    def fake_keyword_leg(conn, query, owner_id, n):
+        calls.append((conn, query, owner_id, n))
         return result
 
     monkeypatch.setattr(retrieve, "_keyword_leg", fake_keyword_leg)
@@ -105,7 +105,7 @@ def test_keyword_mode_never_embeds_and_asks_the_leg_for_k(fakes, keyword_leg):
     result = retrieve.retrieve("docent training", OWNER, "keyword", 3, embed=embed, connect=connect)
 
     assert embed.calls == []
-    assert calls == [(connect.conn, "docent training", OWNER, 3, False)]
+    assert calls == [(connect.conn, "docent training", OWNER, 3)]
     assert result == rows
 
 
@@ -168,7 +168,7 @@ def test_hybrid_embeds_once_asks_each_leg_for_candidates_and_fuses(fakes, keywor
 
     assert embed.calls == ["patient history"]
     assert vector_calls == [(connect.conn, [0.1, 0.2], OWNER, config.CANDIDATES_PER_LEG)]
-    assert keyword_calls == [(connect.conn, "patient history", OWNER, config.CANDIDATES_PER_LEG, False)]
+    assert keyword_calls == [(connect.conn, "patient history", OWNER, config.CANDIDATES_PER_LEG)]
     assert connect.opened == 1
     assert result == retrieve.rrf([vector_rows, keyword_rows], 3)
 
@@ -183,12 +183,3 @@ def test_hybrid_with_no_keyword_matches_returns_the_vector_order(fakes, keyword_
     assert ids(result) == ids(vector_rows)
     assert [c.score for c in result] == pytest.approx([1 / 61, 1 / 62])
 
-
-@pytest.mark.parametrize("mode", ["keyword", "hybrid"])
-def test_any_term_reaches_the_keyword_leg(fakes, keyword_leg, mode):  # temporary: the AND/OR comparison in T8
-    embed, connect, _, _ = fakes
-    calls, _ = keyword_leg
-
-    retrieve.retrieve("patient history", OWNER, mode, any_term=True, embed=embed, connect=connect)
-
-    assert [call[-1] for call in calls] == [True]

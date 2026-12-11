@@ -128,17 +128,17 @@ CHUNK_TEXT = "UNTRUSTED CHUNK TEXT alpha beta"
 
 
 class FakeRetrieve:
-    """Vector finds q01 only; AND keyword finds nothing; every other row finds both."""
+    """Vector misses q02, keyword misses both, hybrid misses q01 (with an escape in its page label)."""
 
     def __init__(self):
         self.calls = []
 
-    def __call__(self, question, owner_id, mode, *, any_term, embed):
-        self.calls.append((question, owner_id, mode, any_term, embed))
-        if mode == "keyword" and not any_term:
+    def __call__(self, question, owner_id, mode, *, embed):
+        self.calls.append((question, owner_id, mode, embed))
+        if mode == "keyword":
             return []
         q01 = [chunk(1, "1", CHUNK_TEXT), chunk(9, "7", "other doc", filename="handbook.pdf")]
-        if mode == "hybrid" and any_term:  # a miss whose page label carries a terminal escape
+        if mode == "hybrid":  # a miss whose page label carries a terminal escape
             q01 = [RetrievedChunk(4, DOC, GOLDEN_FILE, 4, "4\x1b[2J", "x", 0.5)]
         q02 = [chunk(2, "2", "gamma delta")]
         if mode == "vector":
@@ -171,21 +171,17 @@ def test_main_prints_one_row_per_mode_with_counts(run_main):
     assert rows == {
         "vector": ["0.50", "1/2"],
         "keyword": ["0.00", "0/2"],
-        "keyword-any": ["1.00", "2/2"],
-        "hybrid": ["1.00", "2/2"],
-        "hybrid-any": ["0.50", "1/2"],
+        "hybrid": ["0.50", "1/2"],
     }
 
 
 def test_main_asks_each_answerable_question_once_per_row_with_one_shared_embed(run_main):
     _, fake = run_main()
 
-    assert [(q, mode, any_term) for q, _, mode, any_term, _ in fake.calls] == [
-        (q, mode, any_term)
-        for mode, any_term in [("vector", False), ("keyword", False), ("keyword", True), ("hybrid", False), ("hybrid", True)]
-        for q in ["first?", "second?"]
+    assert [(q, mode) for q, _, mode, _ in fake.calls] == [
+        (q, mode) for mode in ["vector", "keyword", "hybrid"] for q in ["first?", "second?"]
     ]
-    assert {owner for _, owner, _, _, _ in fake.calls} == {config.DEV_OWNER_ID}
+    assert {owner for _, owner, _, _ in fake.calls} == {config.DEV_OWNER_ID}
     assert len({id(embed) for *_, embed in fake.calls}) == 1
 
 
@@ -194,8 +190,7 @@ def test_misses_lists_ids_and_page_labels_never_chunk_text(run_main):
 
     assert "vector: q02 got 5, handbook.pdf:7" in out
     assert "keyword: q01 got nothing; q02 got nothing" in out
-    assert "keyword-any:" not in out  # rows with no misses print nothing
-    assert "\x1b" not in out and "hybrid-any: q01 got 4" in out
+    assert "\x1b" not in out and "hybrid: q01 got 4" in out
     assert "UNTRUSTED CHUNK TEXT" not in out and "no answer here" not in out
 
 

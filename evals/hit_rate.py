@@ -11,6 +11,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from typing import get_args
 
 import psycopg
 from voyageai.error import VoyageError
@@ -20,19 +21,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from citewise import config  # noqa: E402
 from citewise.embeddings import embed_query  # noqa: E402
-from citewise.retrieve import retrieve  # noqa: E402
+from citewise.retrieve import Mode, retrieve  # noqa: E402
 from scripts.show_chunks import escape_controls  # noqa: E402
 from scripts.smoke_test import database_secrets, redact  # noqa: E402
 
 GOLDEN_PATH = Path(__file__).resolve().parent / "golden.json"
-# (row name, retrieve mode, any_term). The -any rows are T8's temporary AND/OR comparison.
-ROWS = [
-    ("vector", "vector", False),
-    ("keyword", "keyword", False),
-    ("keyword-any", "keyword", True),
-    ("hybrid", "hybrid", False),
-    ("hybrid-any", "hybrid", True),
-]
 
 
 def _collapse(text: str) -> str:
@@ -89,8 +82,8 @@ def main(argv: list[str] | None = None) -> None:
     embed = _cached(embed_query)
     try:
         results = {
-            name: {q["id"]: retrieve(q["question"], config.DEV_OWNER_ID, mode, any_term=any_term, embed=embed) for q in answerable}
-            for name, mode, any_term in ROWS
+            mode: {q["id"]: retrieve(q["question"], config.DEV_OWNER_ID, mode, embed=embed) for q in answerable}
+            for mode in get_args(Mode)
         }
     # Setup or a service is the problem: a missing setting, Voyage, or the database.
     except (RuntimeError, VoyageError, psycopg.Error) as error:
