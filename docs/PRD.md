@@ -36,7 +36,7 @@ Rerankers, background workers, AWS and Terraform, file types other than PDF, cha
 | Generation | Anthropic SDK, `claude-haiku-5-5` |
 | Embeddings | Voyage `voyage-4`, 1024 dims; `input_type="document"` for chunks, `"query"` for questions |
 | Database | Supabase free plan: Postgres + pgvector |
-| Retrieval | Hybrid in SQL: vector leg + keyword leg (`websearch_to_tsquery` + `ts_rank_cd`, not true BM25), merged with RRF (k = 60). Vector-only is built first. |
+| Retrieval | Hybrid in SQL: vector leg + keyword leg (`websearch_to_tsquery` with its terms ORed + `ts_rank_cd`, not true BM25; ADR-003), merged with RRF (k = 60). Vector-only is built first. |
 | Citations | Per-request labels S1–S5; the model returns quotes, and code verifies each quote appears in the cited chunk |
 | Evals | Ragas (version pinned later), `claude-sonnet-5-5` judge at temperature 0, golden set in `evals/golden.json` |
 | PDF extraction | `pypdf`, with its `crypto` extra (`cryptography`) so AES-encrypted PDFs open (approved 2026-12-03, `docs/decisions/001-cryptography-for-aes-pdfs.md`) and its `fonts` extra (`fontTools`) to repair character maps that split characters in half (approved 2026-12-05, `docs/decisions/002-fonttools-for-broken-character-maps.md`); swap only if the extracted text is poor |
@@ -58,6 +58,7 @@ supabase migration new <name>      # new empty migration file
 supabase db push --remote          # apply pending migrations to the linked project (CLI v3 defaults to local)
 python scripts/smoke_test.py       # DB, Voyage and Claude all answer
 python scripts/ingest.py data/<file>.pdf   # store one PDF for DEV_OWNER_ID (Voyage + DB); a rerun is a no-op
+python evals/hit_rate.py [--misses]        # hit rate at 5 per retrieval mode on evals/golden.json (Voyage + DB)
 pytest                             # all tests
 pytest tests/test_chunking.py::test_never_crosses_page   # one test
 claude mcp list                    # Supabase MCP shows "✔ Connected"
@@ -78,7 +79,7 @@ citewise/
   retrieve.py     # retrieve(query, owner_id, mode, k) -> list[RetrievedChunk]   (all search SQL)
   answer.py       # generate(question, chunks) -> Answer; verify_citations(...)  (only Anthropic caller)
   pipeline.py     # ask(question, owner_id, mode) -> Result   — the single entry point
-evals/            # golden.json, run_evals.py, baseline.json
+evals/            # golden.json, hit_rate.py, run_evals.py, baseline.json
 tests/            # unit tests
 scripts/          # smoke_test.py and other runnable scripts
 supabase/

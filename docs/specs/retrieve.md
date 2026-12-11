@@ -1,17 +1,17 @@
 # Spec: retrieve (vector, keyword, hybrid with RRF)
 
-Status: approved 2026-12-11 · Last updated: 2026-12-11 · Parent: `docs/PRD.md` · Previous: `docs/specs/ingest.md`
+Status: done 2026-12-11 · Last updated: 2026-12-11 · Parent: `docs/PRD.md` · Previous: `docs/specs/ingest.md`
 
 ## Objective
 
 Given a question, return the owner's most relevant chunks, each carrying what a citation needs. There are three modes: vector, keyword and hybrid, where hybrid merges the other two with RRF. A starter golden set and one command score the three modes with hit rate at 5, so retrieval choices are compared with numbers (PRD user story 4).
 
-This covers the PRD's retrieval row: a vector leg, a keyword leg (`websearch_to_tsquery` + `ts_rank_cd`, not true BM25) and RRF with k = 60, with vector-only built first. It also covers the slipped milestone "hybrid search compared on the golden set" (due 2026-12-11), in its starter form.
+This covers the PRD's retrieval row: a vector leg, a keyword leg (`websearch_to_tsquery` with its terms ORed at T9 + `ts_rank_cd`, not true BM25) and RRF with k = 60, with vector-only built first. It also covers the slipped milestone "hybrid search compared on the golden set" (due 2026-12-11), in its starter form.
 
 **Acceptance criteria**
 1. `retrieve(query, owner_id, mode, k=config.TOP_K)` returns at most `k` `RetrievedChunk`s from that owner's documents only, best first, for `mode` in `"vector"`, `"keyword"` or `"hybrid"`.
 2. Vector mode embeds the question with `input_type="query"` and ranks by cosine distance (`<=>`).
-3. Keyword mode makes no Voyage call. It matches `to_tsvector('english', content) @@ websearch_to_tsquery('english', query)` and ranks by `ts_rank_cd`.
+3. Keyword mode makes no Voyage call. It parses the query with `websearch_to_tsquery('english', query)`, matches a chunk containing **any** of its words or phrases while still applying every `-exclusion`, and ranks by `ts_rank_cd` (changed from all-words at T9; see "Keyword terms: OR, not AND").
 4. Hybrid takes `config.CANDIDATES_PER_LEG` (20) from each leg, fuses them with RRF (`config.RRF_K` = 60), and keeps the top `k`.
 5. A bad input raises `ValueError` before any Voyage call or SQL: an empty or whitespace-only query, a query over `config.MAX_QUERY_CHARS`, a query containing NUL, a query that isn't valid UTF-8 (a lone surrogate), an unknown mode, or `k < 1`.
 6. A stopword-only query is not an error. Keyword mode returns `[]`, and hybrid returns the vector leg's order.
@@ -31,6 +31,7 @@ Settled in the 2026-12-11 grill (owner-approved restate), unless marked as comin
 | Indexes | None this stage: exact `<=>` ordering, with `to_tsvector` computed in the query, so **no migration**. The 2026-11-22 migration comment says the indexes "arrive in the hybrid-search phase"; this spec deliberately pushes them back. Add HNSW and a GIN index (stored generated `tsvector`) in one migration when the owner has more than 10,000 chunks, or when a leg's query takes over 100 ms on the live project, measured with `explain analyze`. |
 | Where fusion runs (`/architect`, 2026-12-11) | **Each leg is one SQL query in `retrieve.py`, and RRF is a pure Python function.** The alternative, one SQL statement with CTEs and a full outer join, was rejected because the PRD's testing strategy lists "RRF merge" as a unit test that makes no network calls. This reads the PRD's "Hybrid in SQL" as "both legs in SQL" (owner-approved with the spec, 2026-12-11). |
 | RRF ties | Broken by `chunk_id` ascending, so results are deterministic. The legs order ties the same way (`order by <score>, c.id`). |
+| Keyword terms: OR, not AND (owner, 2026-12-11, after T8) | **A chunk matches if it contains any word or phrase of the query; every `-exclusion` still applies.** `websearch_to_tsquery` ANDs all terms, and on the golden set AND matched none of the 11 questions in keyword mode, because every natural question has a word its page lacks ("signal", "count", "method"). That left hybrid's keyword leg empty. T8 measured both: keyword AND 0/11, OR 6/11; hybrid AND 11/11 (equal to vector), OR 10/11. `ts_rank_cd` still ranks chunks with more of the terms higher. ADR: `docs/decisions/003-or-keyword-matching.md`. |
 | Keyword normalization | `ts_rank_cd` with normalization 0, the default, which "ignores the document length". Chunks are at most 500 tokens, so length varies little. Revisit with evals if needed. |
 | Empty query | `ValueError` before any call. Embedding nothing costs money and is a caller error. |
 | Stopword-only query | Not an error, and an exclusion-only query (`-word`) behaves the same. Keyword mode returns `[]`; in hybrid the keyword leg adds nothing, so RRF ranks only the vector leg. There's no special-case code, only a test. `answer.py` later turns `[]` into "the document doesn't contain this" (user story 3). |
@@ -104,7 +105,10 @@ select c.id, c.document_id, d.filename, c.page, c.page_label, c.content,
        ts_rank_cd(to_tsvector('english', c.content), q) as score
 from public.chunks c
 join public.documents d on d.id = c.document_id and d.owner_id = c.owner_id,
-     websearch_to_tsquery('english', %(query)s) q
+     (select concat_ws(' & ',
+               '(' || string_agg(part, ' | ') filter (where part not like '!%') || ')',
+               string_agg(part, ' & ') filter (where part like '!%'))::tsquery
+      from unnest(string_to_array(websearch_to_tsquery('english', %(query)s)::text, ' & ')) as part) as t(q)
 where c.owner_id = %(owner)s and to_tsvector('english', c.content) @@ q
   and ts_rank_cd(to_tsvector('english', c.content), q) > 0
 order by score desc, c.id
@@ -113,6 +117,7 @@ limit %(n)s
 
 - The two-argument forms (with `'english'`) pin the configuration, so results don't depend on `default_text_search_config`, and a later GIN index can use the same expression.
 - The query is always a bound parameter, never string-formatted.
+- **OR with exclusions** (T9): the subquery splits Postgres's own parsed query at its top-level ` & `, joins the plain terms and phrases with `|`, and ANDs every `!` part back on. It never touches the raw question, and a stemmed term can't contain ` & `. Checked live with a fuzz of 381 random queries (words, stopwords, Unicode, every operator): no parse errors, every row the AND query returned still returned, and no row containing an excluded word. `--word` parses as `!!word` (the word is required) and is kept that way. In Python the `%` signs are written `%%` because the query has parameters.
 - `ts_rank_cd(...) > 0` drops rows that match only through `-exclusions`: `-zzzqqq` matched all 28 handbook chunks at rank 0, which in hybrid would feed 20 id-ordered chunks into RRF. Found by `/blast-radius` on T3; added with owner approval at T4 (2026-12-11). Checked live: 12 normal and mixed queries (e.g. `patient -history`) kept every match.
 
 ### `config.py` additions
@@ -144,17 +149,21 @@ MAX_QUERY_CHARS = 1000  # bounds Voyage cost from untrusted questions; voyage-4'
 python evals/hit_rate.py
 ```
 
+Output of the live run (2026-12-11, after T9):
+
 ```text
-Golden set:   <file>.pdf, 10 answerable (3 unanswerable skipped)
-mode      hit@5
-vector    0.80
-keyword   0.60
-hybrid    0.90
+Golden set:   cdc_coordinated_care_plan_falls_2021.pdf, 11 answerable (3 unanswerable skipped)
+mode          hit@5   hits
+vector        1.00    11/11
+keyword       0.55    6/11
+hybrid        0.91    10/11
 ```
+
+- Vector already scores 11/11, so this starter set is too easy to show hybrid helping; hybrid's one miss is q08. The Evals stage's larger set (20+ questions, ideally a second PDF) is where the modes get separated.
 
 - `is_hit(chunks, entry)` and `hit_rate(results, questions)` are pure functions with unit tests. `main()` calls `retrieve` for every answerable question in each mode, for `config.DEV_OWNER_ID`.
 - It prints no chunk text. On a miss, `--misses` lists the question id and the page labels that were retrieved.
-- Each run makes about 20 small Voyage query calls (vector + hybrid × 10). That's a fraction of a cent.
+- Each run embeds each answerable question once and reuses the vector in vector and hybrid mode: 11 small Voyage calls, a fraction of a cent.
 - The golden PDF must be ingested first with `python scripts/ingest.py data/<file>.pdf`. The docent handbook stays stored too: its chunks act as distractors, as other documents would for a real user.
 
 ## Source notes
@@ -200,12 +209,12 @@ python evals/hit_rate.py [--misses]                                             
 
 ## Success criteria
 
-- [ ] Unit tests pass with `pytest` and no network.
-- [ ] An openly licensed golden PDF is chosen, with its URL and license recorded in `golden.json`, and ingested.
-- [ ] `evals/golden.json` holds about 10 answerable and 2–3 unanswerable questions, each reviewed by the owner.
-- [ ] `python evals/hit_rate.py` prints hit rate at 5 for vector, keyword and hybrid on that set.
-- [ ] The live run shows stopword-only and wrong-owner queries behaving as specified.
-- [ ] CLAUDE.md "Project state" and the PRD (project structure: `evals/hit_rate.py`; Commands) are updated.
+- [x] Unit tests pass with `pytest` and no network (130 passed, 3 skipped).
+- [x] An openly licensed golden PDF is chosen (CDC's Coordinated Care Plan to Prevent Older Adult Falls, 2021, public domain), with its URL and license recorded in `golden.json`, and ingested.
+- [x] `evals/golden.json` holds 11 answerable and 3 unanswerable questions (about 10 answerable and 2–3 unanswerable asked for), each reviewed by the owner.
+- [x] `python evals/hit_rate.py` prints hit rate at 5 for vector, keyword and hybrid on that set (1.00, 0.55, 0.91).
+- [x] The live run shows stopword-only and wrong-owner queries behaving as specified.
+- [x] CLAUDE.md "Project state" and the PRD (project structure: `evals/hit_rate.py`; Commands) are updated.
 
 ## Risks
 

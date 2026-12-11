@@ -75,7 +75,7 @@ Plan: `tasks/plan.md` · Spec: `docs/specs/retrieve.md` · Previous: `tasks/arch
   - Verify: one table with three modes and the counts; the numbers go into the todo notes.
   - Files: `evals/hit_rate.py`, `tests/test_hit_rate.py`
 
-- [ ] **T9: docs (Claude)**
+- [x] **T9: docs (Claude)**
   - **Part A, OR keyword (2026-12-11):** keyword terms are ORed and -exclusions still ANDed; the temporary `any_term` flag and `-any` eval rows are gone. Live: `falls -dementia` returns no dementia chunks, 29 hostile inputs gave no errors, another owner gets 0 rows. Eval: vector 11/11, keyword 6/11, hybrid 10/11.
   - CLAUDE.md: "Project state" (retrieve done, the next stage), "Commands" (`evals/hit_rate.py`), "Tests".
   - PRD: project structure (`evals/hit_rate.py`) and Commands. (The milestone date was set to 2026-12-20 at plan approval.)
