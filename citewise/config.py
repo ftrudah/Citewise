@@ -41,6 +41,7 @@ CHUNK_OVERLAP = 50
 TOP_K = 5
 CANDIDATES_PER_LEG = 20
 RRF_K = 60
+MAX_QUERY_CHARS = 1000  # bounds Voyage cost from untrusted questions; voyage-4's context is 32K tokens
 
 # Paths
 DATA_DIR = PROJECT_ROOT / "data"

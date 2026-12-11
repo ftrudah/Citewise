@@ -2,12 +2,12 @@
 
 Citewise answers questions about PDFs you upload, cites the exact passage behind each claim, and scores its own answer quality with evals that run on every change.
 
-> Status: in progress. Ingestion works (`python scripts/ingest.py data/<file>.pdf` stores one PDF); retrieval, answers and evals are not built yet. See [docs/PRD.md](docs/PRD.md) for scope and the definition of done.
+> Status: in progress. Ingestion works (`python scripts/ingest.py data/<file>.pdf` stores one PDF), and so does retrieval: vector, keyword and hybrid search, scored with `python evals/hit_rate.py`. Answers and the full evals are not built yet. See [docs/PRD.md](docs/PRD.md) for scope and the definition of done.
 
 ## How it works (planned)
 
 1. **Ingest.** A PDF is hashed (so the same file is never stored twice), its text is extracted per page, chunked within pages, embedded with Voyage `voyage-4`, and stored in Supabase Postgres with pgvector.
-2. **Retrieve.** A question is embedded and matched against the chunks: vector search first, with hybrid search (vector + Postgres full-text, merged with Reciprocal Rank Fusion) later.
+2. **Retrieve.** A question is matched against the chunks by vector search, Postgres full-text search, or a hybrid of the two merged with Reciprocal Rank Fusion. A starter golden set scores each mode with hit rate at 5.
 3. **Answer.** Claude Haiku 5.5 answers from the top 5 chunks only, citing each one by label with a supporting quote. Code checks that every quote really appears in the cited chunk.
 4. **Evaluate.** A golden question set is scored with Ragas (Claude Sonnet 5.5 as judge) plus two checks that need no LLM: hit rate at 5 and citation validity. CI fails if scores drop.
 
@@ -57,12 +57,14 @@ Schema changes still go through `supabase db push --remote`, not the MCP server.
 - [PRD](docs/PRD.md): goals, scope, decisions, success criteria
 - [Supabase MCP spec](docs/specs/supabase-mcp.md): connecting Claude Code to the database
 - [Ingest spec](docs/specs/ingest.md): hashing, embedding and storing one PDF
+- [Retrieve spec](docs/specs/retrieve.md): vector, keyword and hybrid search, and the starter golden set
 
 ## Testing
 
 ```bash
 pytest                         # unit tests, no network
 python scripts/smoke_test.py   # checks the database, Voyage and Claude all answer (real calls)
+python evals/hit_rate.py       # hit rate at 5 per retrieval mode on evals/golden.json (real calls)
 ```
 
 Expected smoke test output:

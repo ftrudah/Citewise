@@ -13,15 +13,18 @@ Citewise answers questions about uploaded PDFs, cites the exact passage behind e
   - The extract-and-chunk spec was finished 2026-12-07; see "Chunk review findings" below.
   - `embeddings.py` (`embed_documents`, the only Voyage caller), `db.py` (connection and all write SQL) and `ingest.py` (`ingest_pdf`: hash, extract, chunk, embed, insert in one transaction). `Page` carries the PDF's own page `label`, stored in `chunks.page_label`.
   - The ingest spec was finished 2026-12-10: the docent handbook is stored on the live project (1 document, 28 chunks).
-- **Scripts:** `scripts/smoke_test.py` checks all three services. `scripts/show_chunks.py` prints a PDF's chunks for review. `scripts/ingest.py` stores one PDF.
-- **Tests:** `tests/test_smoke_test.py`, `test_extract.py`, `test_extract_real_pdfs.py`, `test_chunking.py`, `test_embeddings.py`, `test_ingest.py` and `test_ingest_script.py`.
-- **Still empty:** `retrieve`, `answer`, `pipeline` and `evals/`.
-- **Next:** the retrieval stage (`retrieve.py`: vector, keyword, hybrid with RRF). Per `docs/citewise-workflow.md`: learn, grill, then spec; use `/architect`.
+  - `embed_query` and `retrieve.py` (`retrieve(query, owner_id, mode, k)`: vector, keyword and hybrid with RRF; all search SQL). Keyword search matches any query term and keeps `-exclusions` (ADR-003).
+  - `evals/golden.json` (11 answerable + 3 unanswerable questions on CDC's public-domain 2021 falls care plan, `data/cdc_coordinated_care_plan_falls_2021.pdf`, stored on the live project) and `evals/hit_rate.py`. Last run: vector 11/11, keyword 6/11, hybrid 10/11.
+  - The retrieve spec was finished 2026-12-11.
+- **Scripts:** `scripts/smoke_test.py` checks all three services. `scripts/show_chunks.py` prints a PDF's chunks for review. `scripts/ingest.py` stores one PDF. `evals/hit_rate.py` scores retrieval on the golden set.
+- **Tests:** `tests/test_smoke_test.py`, `test_extract.py`, `test_extract_real_pdfs.py`, `test_chunking.py`, `test_embeddings.py`, `test_ingest.py`, `test_ingest_script.py`, `test_retrieve.py` and `test_hit_rate.py`.
+- **Still empty:** `answer`, `pipeline`, and the Ragas evals (`evals/run_evals.py`, `baseline.json`).
+- **Next:** the answer stage (`answer.py`: generate a cited answer, verify citations). Per `docs/citewise-workflow.md`: learn, grill, then spec. Before the spec, propose the three adversarial agents (see "How we work").
 
 Planned interfaces are in the PRD's project structure. Update this file as modules and tests land.
 
 - **Requirements:** `docs/PRD.md`. It's the source of truth for scope, settled decisions, boundaries and success criteria. Read it before planning work.
-- **Feature specs:** `docs/specs/<feature>.md`, one per feature (so far: `supabase-mcp.md`, `extract-and-chunk.md`, `ingest.md`). Each feature's plan and task list are in `tasks/`; finished ones move to `tasks/archive/`.
+- **Feature specs:** `docs/specs/<feature>.md`, one per feature (so far: `supabase-mcp.md`, `extract-and-chunk.md`, `ingest.md`, `retrieve.md`). Each feature's plan and task list are in `tasks/`; finished ones move to `tasks/archive/`.
 - **Decision records (ADRs):** `docs/decisions/NNN-<title>.md`, numbered in order (first: `001-cryptography-for-aes-pdfs.md`).
 - **Setup progress:** `SETUP_NEXT_STEPS (1).md` (local only). Setup is complete (Steps 1–7, 2026-11-22).
 
@@ -83,6 +86,7 @@ The owner reviewed `python scripts/show_chunks.py data/docent_handbook_13-14.pdf
 - Run a single test: `pytest tests/test_smoke_test.py::test_name`
 - Print a PDF's chunks for review: `python scripts/show_chunks.py data/<file>.pdf [--head N]`. It needs no keys or database. The first run downloads the Voyage tokenizer, and `HF_HUB_OFFLINE=1` skips the update check after that.
 - Store one PDF for `config.DEV_OWNER_ID`: `python scripts/ingest.py data/<file>.pdf`. It calls Voyage and writes to the database; a rerun on the same file embeds and writes nothing. Errors are one line and never show a secret.
+- Score retrieval: `python evals/hit_rate.py [--misses]`. It prints hit rate at 5 for vector, keyword and hybrid over the answerable questions in `evals/golden.json`, embedding each question once (a fraction of a cent). `--misses` lists missed question ids with the page labels retrieved, never chunk text. The golden PDF must be ingested first.
 - Check that the database, Voyage and Claude all answer: `python scripts/smoke_test.py`. It makes real API calls (a fraction of a cent), stops at the first failure, and never prints secrets.
 - Check MCP servers: `claude mcp list`
 

@@ -1,63 +1,88 @@
-# Todo: ingest (hash, embed, store)
+# Todo: retrieve (vector, keyword, hybrid with RRF)
 
-Plan: `tasks/plan.md` · Spec: `docs/specs/ingest.md` · Previous: `tasks/archive/`
+Plan: `tasks/plan.md` · Spec: `docs/specs/retrieve.md` · Previous: `tasks/archive/`
 
-- [x] **T1: `page_label` migration (Claude writes it, owner pushes)**
-  - Run `python scripts/smoke_test.py`. Then run a read-only MCP `select count(*) from public.chunks` (approved by hand). If it isn't 0, stop and ask.
-  - Before naming the file, check `git log --all --name-only -- supabase/migrations/` and `list_migrations`, so the timestamp isn't reused.
-  - Write `supabase/migrations/<timestamp>_add_chunks_page_label.sql`: `alter table public.chunks add column page_label text not null;`, with a header comment in the style of the earlier migrations.
-  - Owner: `supabase db push --remote`. Then Claude runs MCP `list_migrations` (it must match the folder) and `get_advisors` (security and performance), and reports both.
-  - Verify: the column exists, from a read-only query on `information_schema.columns`.
-  - Status 2026-12-08: `20261208071412_add_chunks_page_label.sql` is written (6a63253) and pushed; it's recorded remotely, and the column is `text not null`. The pre-checks ran through read-only psycopg because this session had no Supabase MCP. `get_advisors`, run from a `~/Citewise` session: no new findings. It still shows the two known `rls_auto_enable` WARNs (lints 0028 and 0029, deferred since `tasks/archive/supabase-mcp-plan.md`), lint 0008 for no policies yet (intended), and lint 0005 for the unused owner index (expected).
-  - Files: `supabase/migrations/20261208071412_add_chunks_page_label.sql`
+- [x] **T1: `embed_query`, test-first (Claude)**
+  - Tests first (`tests/test_embeddings.py`), with the existing fake client: one text goes out with `model`, `input_type="query"`, `output_dimension` and `truncation=False`, and one vector comes back. Run it and see it fail.
+  - Then write `embed_query(text, client=None)` in `embeddings.py`, sharing `_client()`.
+  - Verify: `pytest tests/test_embeddings.py`, then the full `pytest`, with no network.
+  - Files: `citewise/embeddings.py`, `tests/test_embeddings.py`
 
-- [x] **T2: `Page.label`, test-first (Claude)**
-  - Tests first: `FakeReader` gains `page_labels`. A new test checks that `["i", "ii", "1"]` comes back as each page's `label`. Update the existing `Page(...)` builders in `test_extract.py` and `test_chunking.py`. Run them and see the new test fail.
-  - Then add `label: str` to `Page`, between `number` and `text`, filled from `reader.page_labels[number - 1]`. `number`'s comment becomes "1-based physical position in the PDF".
-  - Verify: the full `pytest` passes with no network. `show_chunks.py` on the handbook gives the same output as before.
-  - Done: 9339531, then 6c8544e (blast radius: self-loop fallback, NUL), 6898312 (helper move), 946b90b (security: the label prefix pre-check and cap). **Closed 2026-12-10:** `pytest tests/test_extract_real_pdfs.py` gives 3 passed; the four local PDFs and CTAN's `lshort.pdf` (153 pages, roman front matter) all keep pypdf's labels exactly. Originally: run `pytest tests/test_extract_real_pdfs.py` and `$CLAUDE_JOB_DIR/tmp/br/prove_labels_only.py` once the owner puts the three PDFs in `data/real-pdfs/`; check that no real PDF loses its labels to the all-or-nothing prefix check.
-  - Files: `citewise/extract.py`, `tests/test_extract.py`, `tests/test_chunking.py`
+- [x] **T2: `retrieve.py`: validation, `RetrievedChunk`, vector leg, test-first (Claude)**
+  - Tests first (`tests/test_retrieve.py`), with a fake `embed`, a fake `connect` and the vector leg monkeypatched to canned rows:
+    - every `ValueError` case (empty, whitespace-only, over `MAX_QUERY_CHARS`, NUL, unknown mode, `k < 1`) raises with neither `embed` nor `connect` called;
+    - vector mode embeds once and asks the leg for `k` rows, returning them in order.
+  - Then add `MAX_QUERY_CHARS = 1000` to `config.py`, and write `Mode`, `RetrievedChunk`, `retrieve` (vector mode only; keyword and hybrid raise `NotImplementedError` until T3 and T4) and `_vector_leg` with the spec's SQL, reusing `db._vector_literal`.
+  - Live check (owner watches): `python scripts/smoke_test.py`, then a one-off call of `retrieve` in vector mode on a handbook question, printing only chunk ids, page labels and scores. Then the same with a random owner id, which must return `[]`.
+  - Verify: the full `pytest` with no network; the live check passes. `/security-and-hardening` runs.
+  - Files: `citewise/config.py`, `citewise/retrieve.py`, `tests/test_retrieve.py`
 
-- [x] **T3: `embeddings.py`, test-first (Claude)**
-  - Tests first (`tests/test_embeddings.py`), with a fake client:
-    - 300 texts go out as 128, 128 and 44, and the vectors come back in order;
-    - every call passes `model`, `input_type="document"`, `output_dimension` and `truncation=False`;
-    - a missing `VOYAGE_API_KEY` raises an error that names the variable without the network;
-    - importing the module creates no client.
-  - Then add `EMBED_BATCH_SIZE = 128` and `EMBED_MAX_ATTEMPTS = 3` to `config.py`, and write `embed_documents(texts, client=None)` with a lazily created, module-cached `voyageai.Client(max_retries=…)`.
-  - Verify: `pytest tests/test_embeddings.py` and then the full `pytest`, with no network.
-  - Done 2026-12-10 (uncommitted until the owner's go). Also: a wrong vector count raises, `[]` needs no client (owner-approved), and a test that the client gets the key and attempts from config and is built once.
-  - Files: `citewise/config.py`, `citewise/embeddings.py`, `tests/test_embeddings.py`
+- [x] **T3: keyword leg, test-first (Claude)**
+  - Tests first: keyword mode never calls `embed` and asks the leg for `k` rows; a leg returning `[]` gives `[]`.
+  - Then write `_keyword_leg` with the spec's SQL (two-argument `to_tsvector` and `websearch_to_tsquery`, the query bound as a parameter, `order by score desc, c.id`) and enable keyword mode.
+  - Live check: a handbook term returns rows; `"what is it"` returns `[]` and no error. If `@@` errors on the empty query, stop and ask (the plan's fallback is a `numnode` check).
+  - Verify: the full `pytest` with no network; the live check passes. `/security-and-hardening` runs.
+  - Files: `citewise/retrieve.py`, `tests/test_retrieve.py`
 
-- [x] **T4: `db.py` + `ingest.py`, test-first (Claude)**
-  - Tests first (`tests/test_ingest.py`), with a fake `store` (in-memory) and a fake `embed`, using tiny PDFs written to pytest's temporary folder:
-    - a new PDF writes one document and N chunks with the right `page`, `page_label` and model;
-    - a rerun gives `already_existed=True` and never calls `embed`;
-    - a PDF with text on no page raises `NoTextError` and touches neither `embed` nor `store`;
-    - when `embed` raises, `store` isn't touched;
-    - when `insert_document` returns `None` (the race), the result is the existing id with no chunks inserted.
-  - Then write `db.py` (`connect`, `find_document`, `insert_document`, `insert_chunks`, with the vector sent as `"[…]"` and cast with `%s::extensions.vector`), and `ingest.py` (`IngestResult`, `NoTextError`, `ingest_pdf`), as the spec describes.
-  - Verify: `pytest tests/test_ingest.py`, then the full `pytest`, with no network. `/security-and-hardening` runs.
-  - Done 2026-12-10 (uncommitted until the owner's go). Also: ingest parses the hashed bytes (test included), and `extract._normalize` drops NUL from page text after a probe showed PDFs can produce it (`citewise/extract.py`, `tests/test_extract.py`). The vector cast is still unverified until T5.
-  - Files: `citewise/db.py`, `citewise/ingest.py`, `tests/test_ingest.py`
+- [x] **T4: `rrf` + hybrid mode, test-first (Claude)**
+  - Tests first, `rrf` as a pure function:
+    - the lesson's example: chunk 9 (#2 vector, #1 keyword) beats chunk 14 (#1, #3);
+    - a chunk in one leg scores `1/(60+rank)`;
+    - ties break by `chunk_id`;
+    - the output is cut to `k`;
+    - an empty leg leaves the other leg's order unchanged.
+  - Also: hybrid asks each leg for `CANDIDATES_PER_LEG` and returns RRF scores.
+  - Then write `rrf` and enable hybrid mode.
+  - Live check: hybrid returns at most 5 rows; for `"what is it"`, hybrid's chunk ids equal vector mode's.
+  - Verify: the full `pytest` with no network; the live check passes.
+  - Files: `citewise/retrieve.py`, `tests/test_retrieve.py`
 
-- [x] **T5: `scripts/ingest.py` + the real run (Claude, owner watches)**
-  - Needs T1 pushed. Write the script: the summary format from the spec, the same file-error handling as `show_chunks.py`, plus `NoTextError` and missing-config errors, each exiting 1 with one line and never printing a secret.
-  - Run `python scripts/smoke_test.py`, then `python scripts/ingest.py data/docent_handbook_13-14.pdf` twice.
-  - Check with a read-only MCP query: 1 document, 28 chunks, `page_label` "1" to "30" except 2 and 29, `vector_dims(embedding) = 1024`, and `embedding_model = 'voyage-4'`.
-  - Verify: the first run prints "new" with 28 chunks; the second prints "already ingested", and the counts don't change.
-  - Done 2026-12-10 (uncommitted until the owner's go). Smoke test passed; run 1 printed new, 30 pages, empty `[2, 29]`, 28 chunks; run 2 printed already ingested with the same id `8ad0f151-…`. MCP read-only check: 1 document, 28 chunks, page = label for every chunk, `vector_dims` 1024, `voyage-4`, filename only. Also `tests/test_ingest_script.py` (4 tests, owner-approved).
-  - Files: `scripts/ingest.py`, `tests/test_ingest_script.py`
+**Checkpoint after T4:** all three modes work on the live handbook; full `pytest` passes; owner review before the golden-set tasks continue.
 
-- [x] **T6: docs (Claude)**
-  - PRD: the `ingest_pdf` return value, where SQL lives (lines 77 and 125, and drop the stale "outside sql/"), the ingest command under "Commands", and the 2026-12-05 items marked done.
-  - Plan (`Citewise RAG Pipeline Plan.md`): reword lines 65 and 127; add `page_label` to the data model; replace the step-3 sizing with the real numbers. Ask whether to also update the claude.ai artifact copy.
-  - CLAUDE.md: "Project state" and "Commands". Tick the spec's success criteria.
-  - Point the owner to the "text on no page" code: the `NoTextError` raise in `ingest.py`, its test, and the script's message (owner request, 2026-12-08).
-  - Done 2026-12-10. No ADR for the vector text-literal route (owner: the spec records it). The claude.ai copy of the plan gets the same edits after the owner sees the repo diff.
-  - Files: `docs/PRD.md`, `Citewise RAG Pipeline Plan.md`, `CLAUDE.md`, `docs/specs/ingest.md`
+- [x] **T5: `evals/hit_rate.py` pure functions, test-first (Claude)**
+  - Tests first (`tests/test_hit_rate.py`):
+    - `is_hit` finds a quote that a line break splits in the chunk (whitespace collapsed);
+    - a wrong page label or a wrong filename is a miss;
+    - `hit_rate` skips `"answerable": false` entries and returns hits ÷ answerable.
+  - Then write `is_hit` and `hit_rate` (no `main` yet).
+  - Verify: `pytest tests/test_hit_rate.py`, then the full `pytest`, with no network.
+  - Files: `evals/hit_rate.py`, `tests/test_hit_rate.py`
 
-- [ ] **T7: ship (Claude, after you say go)**
+- [x] **T6: pick and ingest the golden PDF (Ask first: owner picks)**
+  - **Picked 2026-12-11 (owner): A.** CDC, *Coordinated Care Plan to Prevent Older Adult Falls*, 2021, edition 1.1, https://stacks.cdc.gov/view/cdc/106357 (Stacks label "Public Domain"; reuse terms: credit CDC, non-endorsement note, no substantive change, https://www.cdc.gov/other/agencymaterials.html). Stored as `data/cdc_coordinated_care_plan_falls_2021.pdf`: 64 pages, 85 chunks, 14 pages over 500 tokens. Ingest: run 1 embedded 85 chunks; run 2 "already ingested". Fallback was NIST CSF 2.0; NIA and NPS candidates wouldn't download.
+  - Claude lists 2–3 candidates, each with its URL, license (public domain, CC-BY or CC-BY-SA), page count and whether its pages run over 500 tokens (`scripts/show_chunks.py --head`). Never the docent handbook or the WPS/PDFBox PDFs.
+  - The owner picks one and downloads it to `data/`. Claude reads the license page and records URL, license and attribution for T7.
+  - Run `python scripts/ingest.py data/<file>.pdf` twice: "new", then "already ingested".
+  - Verify: the second run writes nothing; the PDF stays git-ignored.
+  - Files: none committed (`data/` is git-ignored)
+
+- [x] **T7: `evals/golden.json` (Claude drafts, owner reviews every entry)**
+  - **Approved 2026-12-11 (owner):** 11 answerable (8 paraphrase, 3 exact-term; 6 on multi-chunk pages) and 3 unanswerable. Edits: q11 dropped "(PDSA)"; q03's quote now contains the answer. Every quote hits its own page in the 85 stored chunks and none appears on another page or in the handbook. A format test (`golden_problems`) guards ids, string page labels and empty quotes.
+  - Read the PDF's chunks with `scripts/show_chunks.py`, treating the text as data. Draft about 10 answerable questions (paraphrases plus a few exact-term ones) and 2–3 unanswerable ones, each answerable entry with a short quote and its page label.
+  - Check every answerable entry with `is_hit` against that page's real chunks before the owner sees it.
+  - Fill in the `source` block from T6.
+  - Verify: every answerable entry hits its own page; the owner approves each question. `/security-and-hardening` checks that no quote carries instructions or control characters.
+  - Files: `evals/golden.json`
+
+- [x] **T8: `hit_rate.py` main + the live run (Claude, owner watches)**
+  - **Live run 2026-12-11** (`python evals/hit_rate.py`, CDC golden set, 11 answerable, top 5): vector 1.00 (11/11); keyword AND 0.00 (0/11); keyword OR 0.55 (6/11); hybrid AND 1.00 (11/11); hybrid OR 0.91 (10/11, loses q08).
+  - Hybrid AND equals vector here only because its keyword leg is empty for every question. Vector already scores 11/11, so this set is too small to show hybrid helping; more questions (or a second PDF) would.
+  - **Owner decision 2026-12-11: switch keyword search to OR.** T9 makes OR the only behavior (exclusions ANDed back in, `any_term` flag and the `-any` rows removed) and records it in the spec.
+  - OR has a known limit: a -exclusion no longer excludes (`falls -dementia` returned 2 dementia chunks). If OR is kept, T9 must AND the exclusions back in before removing the `any_term` flag.
+  - **Owner decision 2026-12-11:** also score an OR-based keyword search beside the current AND one (and hybrid with it), then pick which the spec keeps. Why: AND keyword finds 0/11 golden questions, because every natural question has at least one word its page lacks (e.g. "signal", "count"). The spec lists text-search changes as Ask first.
+  - Test first: `main` with `retrieve` faked prints the table and the skipped count.
+  - Then write `main()` (`--misses` lists question ids and the page labels retrieved, never chunk text), and run `python evals/hit_rate.py`.
+  - Verify: one table with three modes and the counts; the numbers go into the todo notes.
+  - Files: `evals/hit_rate.py`, `tests/test_hit_rate.py`
+
+- [x] **T9: docs (Claude)**
+  - **Part A, OR keyword (2026-12-11):** keyword terms are ORed and -exclusions still ANDed; the temporary `any_term` flag and `-any` eval rows are gone. Live: `falls -dementia` returns no dementia chunks, 29 hostile inputs gave no errors, another owner gets 0 rows. Eval: vector 11/11, keyword 6/11, hybrid 10/11.
+  - CLAUDE.md: "Project state" (retrieve done, the next stage), "Commands" (`evals/hit_rate.py`), "Tests".
+  - PRD: project structure (`evals/hit_rate.py`) and Commands. (The milestone date was set to 2026-12-20 at plan approval.)
+  - Spec: tick its success criteria and record the T8 numbers. README status if it lists stages.
+  - Files: `CLAUDE.md`, `docs/PRD.md`, `docs/specs/retrieve.md`, `README.md`
+
+- [ ] **T10: ship (Claude, after you say go)**
   - `/blast-radius`. Show the staged list first: no PDFs, `.env` or `__pycache__`. Then no-mistakes with `--skip ci` → PR → owner merges.
-  - Local `main`'s `e854310` isn't on `origin` yet, and this branch carries it. Mention that in the PR.
+  - Local `main`'s `2689f60` isn't on `origin` yet, and this branch carries it. Mention that in the PR.
   - Files: none
