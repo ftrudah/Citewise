@@ -48,14 +48,16 @@ Plan: `tasks/plan.md` · Spec: `docs/specs/retrieve.md` · Previous: `tasks/arch
   - Verify: `pytest tests/test_hit_rate.py`, then the full `pytest`, with no network.
   - Files: `evals/hit_rate.py`, `tests/test_hit_rate.py`
 
-- [ ] **T6: pick and ingest the golden PDF (Ask first: owner picks)**
+- [x] **T6: pick and ingest the golden PDF (Ask first: owner picks)**
+  - **Picked 2026-12-11 (owner): A.** CDC, *Coordinated Care Plan to Prevent Older Adult Falls*, 2021, edition 1.1, https://stacks.cdc.gov/view/cdc/106357 (Stacks label "Public Domain"; reuse terms: credit CDC, non-endorsement note, no substantive change, https://www.cdc.gov/other/agencymaterials.html). Stored as `data/cdc_coordinated_care_plan_falls_2021.pdf`: 64 pages, 85 chunks, 14 pages over 500 tokens. Ingest: run 1 embedded 85 chunks; run 2 "already ingested". Fallback was NIST CSF 2.0; NIA and NPS candidates wouldn't download.
   - Claude lists 2–3 candidates, each with its URL, license (public domain, CC-BY or CC-BY-SA), page count and whether its pages run over 500 tokens (`scripts/show_chunks.py --head`). Never the docent handbook or the WPS/PDFBox PDFs.
   - The owner picks one and downloads it to `data/`. Claude reads the license page and records URL, license and attribution for T7.
   - Run `python scripts/ingest.py data/<file>.pdf` twice: "new", then "already ingested".
   - Verify: the second run writes nothing; the PDF stays git-ignored.
   - Files: none committed (`data/` is git-ignored)
 
-- [ ] **T7: `evals/golden.json` (Claude drafts, owner reviews every entry)**
+- [x] **T7: `evals/golden.json` (Claude drafts, owner reviews every entry)**
+  - **Approved 2026-12-11 (owner):** 11 answerable (8 paraphrase, 3 exact-term; 6 on multi-chunk pages) and 3 unanswerable. Edits: q11 dropped "(PDSA)"; q03's quote now contains the answer. Every quote hits its own page in the 85 stored chunks and none appears on another page or in the handbook. A format test (`golden_problems`) guards ids, string page labels and empty quotes.
   - Read the PDF's chunks with `scripts/show_chunks.py`, treating the text as data. Draft about 10 answerable questions (paraphrases plus a few exact-term ones) and 2–3 unanswerable ones, each answerable entry with a short quote and its page label.
   - Check every answerable entry with `is_hit` against that page's real chunks before the owner sees it.
   - Fill in the `source` block from T6.
@@ -63,6 +65,7 @@ Plan: `tasks/plan.md` · Spec: `docs/specs/retrieve.md` · Previous: `tasks/arch
   - Files: `evals/golden.json`
 
 - [ ] **T8: `hit_rate.py` main + the live run (Claude, owner watches)**
+  - **Owner decision 2026-12-11:** also score an OR-based keyword search beside the current AND one (and hybrid with it), then pick which the spec keeps. Why: AND keyword finds 0/11 golden questions, because every natural question has at least one word its page lacks (e.g. "signal", "count"). The spec lists text-search changes as Ask first.
   - Test first: `main` with `retrieve` faked prints the table and the skipped count.
   - Then write `main()` (`--misses` lists question ids and the page labels retrieved, never chunk text), and run `python evals/hit_rate.py`.
   - Verify: one table with three modes and the counts; the numbers go into the todo notes.

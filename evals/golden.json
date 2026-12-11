@@ -1,0 +1,92 @@
+{
+  "source": {
+    "filename": "cdc_coordinated_care_plan_falls_2021.pdf",
+    "title": "Coordinated Care Plan to Prevent Older Adult Falls, Edition 1.1 (2021)",
+    "url": "https://stacks.cdc.gov/view/cdc/106357",
+    "license": "Public domain (U.S. government work; labeled Public Domain on CDC Stacks)",
+    "attribution": "Eckstrom E, Parker EM, Shakya I, Lee R. Coordinated Care Plan to Prevent Older Adult Falls. Edition 1.1. Atlanta, GA: National Center for Injury Prevention and Control, Centers for Disease Control and Prevention, 2021. Quotes are unaltered; the questions are Citewise's own. Use of this material does not imply endorsement by CDC or HHS. The material is available free of charge at https://www.cdc.gov/steadi/."
+  },
+  "questions": [
+    {
+      "id": "q01",
+      "question": "On the Timed Up and Go test, what time signals an increased risk of falls?",
+      "page_label": "42",
+      "quote": "A time of 12 seconds or greater indicates an increased risk of falls."
+    },
+    {
+      "id": "q02",
+      "question": "What score on CDC's 12-item self-assessment suggests a patient may be more likely to fall?",
+      "page_label": "39",
+      "quote": "A score of 4 or more indicates that a patient may be at increased risk of falling."
+    },
+    {
+      "id": "q03",
+      "question": "Is there a shorter alternative to the full self-assessment questionnaire for screening?",
+      "page_label": "40",
+      "quote": "A briefer screening tool—the three key questions"
+    },
+    {
+      "id": "q04",
+      "question": "How big a fall in blood pressure on changing position counts as a fall risk factor?",
+      "page_label": "44",
+      "quote": "defined as a drop in systolic blood pressure of ≥20 mm Hg"
+    },
+    {
+      "id": "q05",
+      "question": "How often should patients in their late sixties be checked for their risk of falling?",
+      "page_label": "38",
+      "quote": "screen them at least once a year for fall risk."
+    },
+    {
+      "id": "q06",
+      "question": "Is it a good idea to give older patients one very large dose of vitamin D?",
+      "page_label": "44",
+      "quote": "There is evidence that large bolus doses of vitamin D increase fall risk, and should be avoided."
+    },
+    {
+      "id": "q07",
+      "question": "What eyewear advice should an active patient who wears bifocals get for walking outdoors?",
+      "page_label": "47",
+      "quote": "suggest they get single distance lenses to wear outside to reduce their fall risk."
+    },
+    {
+      "id": "q08",
+      "question": "How much more often do patients with dementia fall than patients without dementia?",
+      "page_label": "45",
+      "quote": "Patients with dementia fall at eight times the rate of patients without dementia."
+    },
+    {
+      "id": "q09",
+      "question": "What share of its older patients did one New York health system screen a year after starting its program?",
+      "page_label": "28",
+      "quote": "was able to screen up to 79% of older patients who sought primary care"
+    },
+    {
+      "id": "q10",
+      "question": "What counts as polypharmacy when assessing fall risk?",
+      "page_label": "43",
+      "quote": "Polypharmacy (taking 4 or more of any medication) can also increase fall risk."
+    },
+    {
+      "id": "q11",
+      "question": "Which quality improvement method does the plan suggest for guiding implementation?",
+      "page_label": "29",
+      "quote": "such as the Plan-Do-Study-Act (PDSA) method."
+    },
+    {
+      "id": "u01",
+      "question": "How many hours a day should an older adult wear hip protectors?",
+      "answerable": false
+    },
+    {
+      "id": "u02",
+      "question": "Which CPT code should a practice bill for a Timed Up and Go test?",
+      "answerable": false
+    },
+    {
+      "id": "u03",
+      "question": "Do bed alarms reduce falls among nursing home residents?",
+      "answerable": false
+    }
+  ]
+}

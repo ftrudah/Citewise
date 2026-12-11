@@ -1,3 +1,5 @@
+import json
+from pathlib import Path
 from uuid import UUID
 
 import pytest
@@ -73,3 +75,41 @@ def test_empty_quote_raises_instead_of_matching_everything(quote):
 
     with pytest.raises(ValueError, match="q01"):
         hit_rate.is_hit([chunk(1, "13", "any text")], entry, GOLDEN_FILE)
+
+
+GOLDEN_PATH = Path(__file__).resolve().parent.parent / "evals" / "golden.json"
+
+
+def golden_problems(golden):
+    """What would make hit_rate wrong without failing: ids, labels and quotes in the wrong shape."""
+    problems = [] if golden["source"].get("filename") else ["no source.filename"]
+    ids = [q["id"] for q in golden["questions"]]
+    problems += [f"duplicate id {i}" for i in sorted({i for i in ids if ids.count(i) > 1})]
+    for q in golden["questions"]:
+        if q.get("answerable", True):
+            if not isinstance(q.get("page_label"), str):  # a JSON number never equals the stored text label
+                problems.append(f"{q['id']}: page_label is not a string")
+            if not str(q.get("quote", "")).strip():
+                problems.append(f"{q['id']}: empty quote")
+    return problems
+
+
+def test_golden_json_is_well_formed():
+    golden = json.loads(GOLDEN_PATH.read_text(encoding="utf-8"))
+
+    assert golden_problems(golden) == []
+    assert sum(q.get("answerable", True) for q in golden["questions"]) >= 10
+
+
+def test_golden_problems_catches_bad_entries():
+    bad = {
+        "source": {},
+        "questions": [
+            {"id": "q01", "question": "a?", "page_label": 12, "quote": "x"},
+            {"id": "q01", "question": "b?", "page_label": "3", "quote": "  "},
+        ],
+    }
+
+    assert golden_problems(bad) == [
+        "no source.filename", "duplicate id q01", "q01: page_label is not a string", "q01: empty quote",
+    ]
