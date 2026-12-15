@@ -82,7 +82,7 @@ Plan: `tasks/plan.md` · Spec: `docs/specs/retrieve.md` · Previous: `tasks/arch
   - Spec: tick its success criteria and record the T8 numbers. README status if it lists stages.
   - Files: `CLAUDE.md`, `docs/PRD.md`, `docs/specs/retrieve.md`, `README.md`
 
-- [ ] **T10: ship (Claude, after you say go)**
+- [x] **T10: ship (Claude, after you say go)**
   - `/blast-radius`. Show the staged list first: no PDFs, `.env` or `__pycache__`. Then no-mistakes with `--skip ci` → PR → owner merges.
   - Local `main`'s `2689f60` isn't on `origin` yet, and this branch carries it. Mention that in the PR.
   - Files: none
