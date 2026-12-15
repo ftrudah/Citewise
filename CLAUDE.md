@@ -35,7 +35,7 @@ Planned interfaces are in the PRD's project structure. Update this file as modul
 - **Source-driven** for anything framework- or service-specific (Supabase, MCP, Voyage, Anthropic SDK, Ragas): fetch the official docs page, cite it, and mark anything unverified.
 - **Workflow:** `docs/citewise-workflow.md`. Read it at the start of each new stage. Per stage: learn the concept first (`deeptutor` / `/teach`), grill with `interview-me`, then spec → plan → tasks, each approved. Use `/architect` for structural stages (retrieval, API).
 - **Build:** test-first, one task per "go", smallest change. Review with `/blast-radius` before committing, and `/interrogate` for answer and citation work. Also run, without being asked: `/security-and-hardening` for code that handles untrusted input (uploaded PDFs, model output); `/documentation-and-adrs` for a new dependency or a decision worth keeping (ADR in `docs/decisions/`); `/code-simplification` then `/code-review-and-quality` after each step, fixing what they find in the same step. In each step's report, name the skills that ran, with "n/a" and a reason for any that didn't apply.
-- **`answer.py`:** before writing its spec, propose the three adversarial agents in the workflow doc (citation checker, injection attacker, isolation tester) and ask the owner.
+- **`answer.py`:** the adversarial agents were decided 2026-12-14. `citation-checker` is in `.claude/agents/`: run it on every change to answering or citations. Build `injection-attacker` and `isolation-tester` at their own build tasks, not before.
 - **Ship:** through no-mistakes with `--skip ci` until CI exists. The repo is public, so PRs must not include screenshots or chat summaries.
 
 ## Environment
