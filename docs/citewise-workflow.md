@@ -30,10 +30,10 @@ phase, "Ask first" boundaries, and source-driven work. It doesn't replace any of
 | Evals: golden set, Ragas, CI gate | Faithfulness, recall, hit rate at 5 | The eval harness is the evaluation agent; "use a workflow" to investigate a score drop. Drop `--skip ci` once CI exists. |
 | FastAPI + UI + deploy | Serverless limits, connection pooling | `/architect`, then a coding ↔ browser-evaluator loop with `/create-verification-skill` |
 
-## Adversarial agents (bring up at `answer.py`)
+## Adversarial agents (`answer.py`)
 
-**When work on `answer.py` starts, Claude raises this before the spec is written:** propose
-building these three agents in `.claude/agents/`, and ask the owner whether to build them.
+Decided 2026-12-14: `citation-checker` is built in `.claude/agents/`. Build the other two at
+their own build tasks, not before.
 
 1. **Citation checker:** finds claims the cited passage doesn't support (PRD: "every citation
    machine-checked").

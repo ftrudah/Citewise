@@ -19,7 +19,7 @@ Citewise answers questions about uploaded PDFs, cites the exact passage behind e
 - **Scripts:** `scripts/smoke_test.py` checks all three services. `scripts/show_chunks.py` prints a PDF's chunks for review. `scripts/ingest.py` stores one PDF. `evals/hit_rate.py` scores retrieval on the golden set.
 - **Tests:** `tests/test_smoke_test.py`, `test_extract.py`, `test_extract_real_pdfs.py`, `test_chunking.py`, `test_embeddings.py`, `test_ingest.py`, `test_ingest_script.py`, `test_retrieve.py` and `test_hit_rate.py`.
 - **Still empty:** `answer`, `pipeline`, and the Ragas evals (`evals/run_evals.py`, `baseline.json`).
-- **Next:** the answer stage (`answer.py`: generate a cited answer, verify citations). Per `docs/citewise-workflow.md`: learn, grill, then spec. Before the spec, propose the three adversarial agents (see "How we work").
+- **Next:** the answer stage (`answer.py`: generate a cited answer, verify citations). Per `docs/citewise-workflow.md`: learn, grill, then spec. Run the `citation-checker` agent on answer and citation work (see "How we work").
 
 Planned interfaces are in the PRD's project structure. Update this file as modules and tests land.
 
