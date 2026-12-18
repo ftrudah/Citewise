@@ -2,7 +2,7 @@
 
 Plan: `tasks/plan.md` · Spec: `docs/specs/answer.md` · Previous: `tasks/archive/`
 
-- [ ] **T0: merge the citation-checker agent (owner)**
+- [x] **T0: merge the citation-checker agent (owner)**
   - Branch `citation-checker-agent` (commit `e460293`, plus its review fix) is unmerged. The owner merges its PR, so `.claude/agents/` has the agent on `main` before T6.
   - Verify: `git show origin/main:.claude/agents/` lists it.
   - Files: none in this stage
@@ -59,7 +59,8 @@ Plan: `tasks/plan.md` · Spec: `docs/specs/answer.md` · Previous: `tasks/archiv
   - Verify: the full `pytest`, with no network. `/security-and-hardening` runs.
   - Files: `citewise/pipeline.py`, `scripts/ask.py`, `tests/test_pipeline.py`, `tests/test_ask_script.py`
 
-- [ ] **T6: live check (owner watches; needs T0)**
+- [x] **T6: live check (owner watches; needs T0)**
+  - **Done 2026-12-17:** q01 gave one verified citation to p.42 (1 call, 4,146 in / 103 out, $0.00047); u01 gave `NOT_IN_DOCUMENT` (1 call, 4,249 in / 17 out, $0.00043). All 10 sources sent were CDC chunks. Citation-checker (run from `.claude/agents/citation-checker.md` through a general agent, because the session's agent list predates the merge): PASS, 1 SUPPORTED, no injection text. No retry happened, so the thinking-block replay is still untested live.
   - `python scripts/smoke_test.py`, then `python scripts/ask.py` on golden q01 and u01. Under a cent.
   - Expected: q01 gives at least one verified citation to page 42; u01 prints `NOT_IN_DOCUMENT`; each answer's `usage` puts it under $0.005.
   - Then run the citation-checker agent on both outputs. Fix or get the owner's call on anything it finds.
