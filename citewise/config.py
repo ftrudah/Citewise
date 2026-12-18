@@ -25,6 +25,9 @@ EMBED_BATCH_SIZE = 128  # Voyage caps a request at 1,000 texts and 320K tokens f
 EMBED_MAX_ATTEMPTS = 3  # passed as voyageai's max_retries, which counts total attempts (client.py:57)
 GENERATION_MODEL = "claude-haiku-5-5"
 JUDGE_MODEL = "claude-sonnet-5-5"
+GENERATION_EFFORT = "low"  # copy-and-cite task; Haiku 5.5's default is "medium"
+GENERATION_MAX_TOKENS = 4096  # thinking counts toward this; hitting it raises AnswerError
+MIN_QUOTE_WORDS = 4  # shorter quotes match almost any chunk and prove nothing
 
 # PDF extraction. A crafted font program of a few hundred bytes can cost ~1.3 s and ~160 MB to
 # parse, so repairing broken character maps parses at most this many fonts per PDF
