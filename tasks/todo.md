@@ -51,7 +51,7 @@ Plan: `tasks/plan.md` · Spec: `docs/specs/answer.md` · Previous: `tasks/archiv
 
 **Checkpoint after T4:** `answer.py` is complete against fakes; full `pytest` passes; owner review before wiring.
 
-- [ ] **T5: `pipeline.ask` + `scripts/ask.py`, test-first (Claude)**
+- [x] **T5: `pipeline.ask` + `scripts/ask.py`, test-first (Claude)**
   - Tests first:
     - `tests/test_pipeline.py`: with fake `retrieve` and `generate`, the retrieved chunks are what `generate` gets and what `Result.contexts` holds;
     - `tests/test_ask_script.py`, following `test_ingest_script.py`: the printed citation line (`filename p.<page_label>: "<quote>"`), the verified and unverified marks, the unreadable note, the warning, `NOT_IN_DOCUMENT`, control characters in a statement or quote escaped, and an `AnswerError` printed as one line.
