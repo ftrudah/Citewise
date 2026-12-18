@@ -1,6 +1,6 @@
 # PRD: Citewise v1
 
-Status: draft for review · Owner: Josh · Last updated: 2026-12-11
+Status: draft for review · Owner: Josh · Last updated: 2026-12-17
 Source plan: [Citewise RAG Pipeline Plan](https://claude.ai/artifact/GTWupi9QKBXvpG4Unib5tm). Setup checklist: `SETUP_NEXT_STEPS (1).md`.
 
 ## Objective
@@ -59,12 +59,13 @@ supabase db push --remote          # apply pending migrations to the linked proj
 python scripts/smoke_test.py       # DB, Voyage and Claude all answer
 python scripts/ingest.py data/<file>.pdf   # store one PDF for DEV_OWNER_ID (Voyage + DB); a rerun is a no-op
 python evals/hit_rate.py [--misses]        # hit rate at 5 per retrieval mode on evals/golden.json (Voyage + DB)
+python scripts/ask.py "<question>" [--mode hybrid]   # a cited answer for DEV_OWNER_ID (Voyage + DB + Claude)
 pytest                             # all tests
 pytest tests/test_chunking.py::test_never_crosses_page   # one test
 claude mcp list                    # Supabase MCP shows "✔ Connected"
 ```
 
-Ask and eval commands get added here as their scripts land.
+Eval commands get added here as their scripts land.
 
 ## Project structure
 
@@ -77,7 +78,7 @@ citewise/
   embeddings.py   # embed_documents(texts), embed_query(text)        (only Voyage caller)
   ingest.py       # ingest_pdf(path, owner_id) -> IngestResult (id, new or existing, counts, warnings)
   retrieve.py     # retrieve(query, owner_id, mode, k) -> list[RetrievedChunk]   (all search SQL)
-  answer.py       # generate(question, chunks) -> Answer; verify_citations(...)  (only Anthropic caller)
+  answer.py       # generate(question, chunks) -> Answer; verify_citations(raw, chunks)  (only Anthropic caller)
   pipeline.py     # ask(question, owner_id, mode) -> Result   — the single entry point
 evals/            # golden.json, hit_rate.py, run_evals.py, baseline.json
 tests/            # unit tests
@@ -130,10 +131,10 @@ def chunk_pages(pages: list[Page]) -> list[Chunk]:
 
 ## Success criteria (v1 definition of done)
 
-- [ ] One PDF in, a cited answer out, from a plain Python script
+- [x] One PDF in, a cited answer out, from a plain Python script (`scripts/ask.py`, 2026-12-17)
 - [ ] 20+ golden questions with reference answers, including some the document cannot answer
 - [ ] Vector-only, keyword-only and hybrid retrieval compared on that set, in one table
-- [ ] Every citation machine-checked against the retrieved text
+- [x] Every citation machine-checked against the retrieved text (`answer.verify_citations`, 2026-12-17)
 - [ ] Ragas faithfulness, answer relevancy, context precision and context recall on every run
 - [ ] CI fails when a score drops past the threshold
 - [ ] Two users cannot see each other's documents
@@ -163,8 +164,8 @@ Resolved 2026-12-05. Status after the ingest spec (2026-12-10):
 
 - **Unreadable characters** (labels such as `[math letter or digit]`, counted in `Page.unreadable`; `docs/decisions/002-fonttools-for-broken-character-maps.md`) are reported three ways. None of them needs a schema change.
   1. An upload summary lists them per page, alongside the empty pages. **Done:** `scripts/ingest.py` prints them.
-  2. A citation whose passage holds a label carries a note saying so. *Open: `answer.py`.*
-  3. The generation prompt tells Claude that a label marks a missing character, so it mustn't guess the character. *Open: `answer.py`.*
+  2. A citation whose passage holds a label carries a note saying so. **Done:** `Citation.unreadable` is set when the quote holds one of `extract.UNREADABLE_LABELS`, and `scripts/ask.py` prints a fixed note (`docs/specs/answer.md`).
+  3. The generation prompt tells Claude that a label marks a missing character, so it mustn't guess the character. **Done:** rule 5 of `answer.SYSTEM_PROMPT`.
 - **Page numbers in citations:** citations show the PDF's own page label, e.g. "iii" or "247", from pypdf's `reader.page_labels`. pypdf returns "1", "2", … for PDFs that define no labels. The physical position is stored too, for opening the PDF at the right page.
   - **Done:** `chunks.page_label` (migration `20261208071412_add_chunks_page_label.sql`), filled from `Page.label`.
   - **Done:** `Page.number`'s comment now says "1-based physical position in the PDF".

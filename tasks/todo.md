@@ -68,7 +68,7 @@ Plan: `tasks/plan.md` · Spec: `docs/specs/answer.md` · Previous: `tasks/archiv
   - Verify: the spec's live success criteria are met.
   - Files: none, unless a fix is needed
 
-- [ ] **T7: docs (Claude)**
+- [x] **T7: docs (Claude)**
   - Spec source note: the installed SDK (`anthropic` 2.8.0) has no `temperature` parameter on `messages.create` (checked with `inspect.signature` at T3), which supports the skill's claim; still unconfirmed on a docs page.
   - Update CLAUDE.md "Project state" (answer and pipeline done, `scripts/ask.py`, the new tests, the next stage), the PRD's two open `answer.py` items and project structure, and tick the spec's success criteria with the live numbers.
   - Verify: the docs match the code; full `pytest` passes.

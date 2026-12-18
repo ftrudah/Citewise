@@ -1,6 +1,6 @@
 # Spec: answer (cited answers with verified quotes)
 
-Status: approved 2026-12-17 · Last updated: 2026-12-17 · Parent: `docs/PRD.md` · Previous: `docs/specs/retrieve.md`
+Status: done 2026-12-17 · Last updated: 2026-12-17 · Parent: `docs/PRD.md` · Previous: `docs/specs/retrieve.md`
 
 ## Objective
 
@@ -175,7 +175,7 @@ Versions: `anthropic` 2.8.0 (`requirements.txt`). Pages fetched 2026-12-16.
 - **Built-in Citations:** "The API returns a 400 error if citations are enabled with `output_config.format`" (same page). It's not used anyway: the PRD settles on our own quote check.
 - **Prices:** Claude Haiku 5.5 is "$0.10 / MTok" input and "$0.50 / MTok" output "for prompts up to 100,000 tokens" (https://platform.claude.com/docs/en/about-claude/pricing).
 - **Effort and thinking:** "Claude Haiku 5.5 supports all five effort levels, and `medium` is the default." "Thinking is on by default and counts toward `max_tokens`." Thinking can be disabled "at `high` effort or below" (https://platform.claude.com/docs/en/build-with-claude/effort). Max output is 128K tokens (https://platform.claude.com/docs/en/about-claude/models/overview).
-- **`temperature`: unverified.** None of those three pages mention it. The claude-api skill (cached 2026-11-03) says non-default sampling values return a 400 on Haiku 5.5, and on every model from API version `2026-10-21`. The spec doesn't send it either way, and repeatability comes from the evals.
+- **`temperature`: unverified on a docs page.** The installed SDK (`anthropic` 2.8.0) has no `temperature` parameter on `messages.create` (`inspect.signature`, checked at T3). None of those three pages mention it. The claude-api skill (cached 2026-11-03) says non-default sampling values return a 400 on Haiku 5.5, and on every model from API version `2026-10-21`. The spec doesn't send it either way, and repeatability comes from the evals.
 - **Retries:** the claude-api skill says the SDK's `max_retries` defaults to 2. **Unverified** against the SDK repository.
 - **Thinking blocks on the retry turn:** the claude-api skill says to pass thinking blocks back unchanged. Hence the first response's content blocks are appended unchanged, not just its text. **Unverified** for Haiku 5.5 on a live page; the live check exercises it if a retry happens, and a unit test pins the message shape.
 
@@ -221,12 +221,12 @@ python scripts/ask.py "<question>" [--mode hybrid]                          # li
 
 ## Success criteria
 
-- [ ] Unit tests pass with `pytest` and no network.
-- [ ] `python scripts/ask.py` on golden q01 returns at least one verified citation to page 42 of the CDC falls plan.
-- [ ] `python scripts/ask.py` on golden u01 prints `NOT_IN_DOCUMENT`.
-- [ ] The citation-checker agent finds no unsupported statement in those two outputs, or its findings are fixed or accepted by the owner.
-- [ ] One answer costs under $0.005 (read from the response's `usage`).
-- [ ] CLAUDE.md "Project state" and the PRD's two open `answer.py` items are updated.
+- [x] Unit tests pass with `pytest` and no network (189 passed).
+- [x] `python scripts/ask.py` on golden q01 returns at least one verified citation to page 42 of the CDC falls plan.
+- [x] `python scripts/ask.py` on golden u01 prints `NOT_IN_DOCUMENT`.
+- [x] The citation-checker agent finds no unsupported statement in those two outputs, or its findings are fixed or accepted by the owner.
+- [x] One answer costs under $0.005 (read from the response's `usage`): $0.00047 for q01 and $0.00043 for u01, one call each.
+- [x] CLAUDE.md "Project state" and the PRD's two open `answer.py` items are updated.
 
 ## Risks
 
