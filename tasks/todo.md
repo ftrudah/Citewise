@@ -28,7 +28,7 @@ Plan: `tasks/plan.md` · Spec: `docs/specs/answer.md` · Previous: `tasks/archiv
   - Verify: `pytest tests/test_answer.py`, then the full `pytest`, with no network. `/security-and-hardening` and `/interrogate` run.
   - Files: `citewise/answer.py`, `tests/test_answer.py`
 
-- [ ] **T3: `generate`: one call and its failure modes, test-first (Claude)**
+- [x] **T3: `generate`: one call and its failure modes, test-first (Claude)**
   - Tests first, with a fake client that records each request and returns canned responses:
     - the request: config model, effort and max tokens, `SCHEMA` in `output_config.format`, `SYSTEM_PROMPT` as `system`, no `temperature`, chunks wrapped as `<source id="S1">`, and no filename, page label or chunk id anywhere in `messages`;
     - all citations verified: one call, no warning;
@@ -68,6 +68,7 @@ Plan: `tasks/plan.md` · Spec: `docs/specs/answer.md` · Previous: `tasks/archiv
   - Files: none, unless a fix is needed
 
 - [ ] **T7: docs (Claude)**
+  - Spec source note: the installed SDK (`anthropic` 2.8.0) has no `temperature` parameter on `messages.create` (checked with `inspect.signature` at T3), which supports the skill's claim; still unconfirmed on a docs page.
   - Update CLAUDE.md "Project state" (answer and pipeline done, `scripts/ask.py`, the new tests, the next stage), the PRD's two open `answer.py` items and project structure, and tick the spec's success criteria with the live numbers.
   - Verify: the docs match the code; full `pytest` passes.
   - Files: `CLAUDE.md`, `docs/PRD.md`, `docs/specs/answer.md`

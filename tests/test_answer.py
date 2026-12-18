@@ -1,10 +1,17 @@
 """answer.py. Chunk text is adapted from CDC's public-domain falls care plan (evals/golden.json)."""
 
+import json
+from types import SimpleNamespace
 from uuid import UUID
 
+import anthropic
+import httpx2
 import pytest
 
-from citewise.answer import NOT_IN_DOCUMENT, UNVERIFIED_WARNING, AnswerError, verify_citations
+from citewise import config
+from citewise.answer import (
+    NOT_IN_DOCUMENT, SCHEMA, SYSTEM_PROMPT, UNVERIFIED_WARNING, AnswerError, generate, verify_citations,
+)
 from citewise.retrieve import RetrievedChunk
 
 DOC = UUID("00000000-0000-0000-0000-0000000000d0")
@@ -144,3 +151,79 @@ def test_unexpected_shape_raises_with_a_fixed_message(bad):
     with pytest.raises(AnswerError) as error:
         verify_citations(bad, CHUNKS)
     assert str(error.value) == "model returned an unexpected shape"
+
+
+# --- generate, with a fake client ---------------------------------------------------------
+
+QUESTION = "On the Timed Up and Go test, what time signals an increased risk of falls?"
+GOOD = raw(cite("S1", "A time of 12 seconds or greater indicates an increased risk of falls."))
+BAD = raw(cite("S1", "A time of 13.5 seconds or greater"))
+
+
+def response(body, stop_reason="end_turn"):
+    text = body if isinstance(body, str) else json.dumps(body)
+    # Thinking blocks come first on Haiku 5.5; only text blocks carry the JSON.
+    return SimpleNamespace(stop_reason=stop_reason, content=[
+        SimpleNamespace(type="thinking", thinking=""), SimpleNamespace(type="text", text=text),
+    ])
+
+
+class FakeClient:
+    def __init__(self, *replies):
+        self.replies, self.requests = list(replies), []
+        self.messages = self
+
+    def create(self, **request):
+        self.requests.append(request)
+        reply = self.replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+
+def test_request_uses_config_schema_and_system_prompt_and_sends_only_labels_and_text():
+    client = FakeClient(response(GOOD))
+    generate(QUESTION, CHUNKS, client=client)
+    [request] = client.requests
+    assert request["model"] == config.GENERATION_MODEL
+    assert request["max_tokens"] == config.GENERATION_MAX_TOKENS
+    assert request["output_config"] == {
+        "effort": config.GENERATION_EFFORT, "format": {"type": "json_schema", "schema": SCHEMA},
+    }
+    assert request["system"] == SYSTEM_PROMPT
+    assert "temperature" not in request
+    [message] = request["messages"]
+    assert message["role"] == "user"
+    content = message["content"]
+    assert f'<source id="S1">\n{TUG.content}\n</source>' in content
+    assert '<source id="S3">' in content and QUESTION in content
+    for leaked in (FILE, str(DOC), "chunk_id", "page_label", "11", "42"):
+        assert leaked not in content
+
+
+def test_all_citations_verified_takes_one_call_and_no_warning():
+    client = FakeClient(response(GOOD))
+    answer = generate(QUESTION, CHUNKS, client=client)
+    assert len(client.requests) == 1
+    assert answer.warning is None and only_citation(answer).verified
+
+
+def test_zero_chunks_makes_no_call():
+    client = FakeClient()
+    assert generate(QUESTION, [], client=client) == verify_citations({"answerable": False, "statements": []}, [])
+    assert client.requests == []
+
+
+@pytest.mark.parametrize("reply, message", [
+    (response(GOOD, stop_reason="refusal"), "model refused"),
+    (response('{"answerable": tr', stop_reason="max_tokens"), "answer cut off at max_tokens"),
+    (response("not json"), "model returned invalid JSON"),
+    (response("[" * 100_000), "model returned invalid JSON"),  # nests past Python's recursion limit
+    (response({"answerable": "yes"}), "model returned an unexpected shape"),
+    (anthropic.APIConnectionError(request=httpx2.Request("POST", "https://api.anthropic.com")),
+     "Anthropic API error: APIConnectionError"),
+])
+def test_call_failures_raise_a_fixed_message(reply, message):
+    with pytest.raises(AnswerError) as error:
+        generate(QUESTION, CHUNKS, client=FakeClient(reply))
+    assert str(error.value) == message
