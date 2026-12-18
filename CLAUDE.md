@@ -19,7 +19,7 @@ Citewise answers questions about uploaded PDFs, cites the exact passage behind e
 - **Scripts:** `scripts/smoke_test.py` checks all three services. `scripts/show_chunks.py` prints a PDF's chunks for review. `scripts/ingest.py` stores one PDF. `evals/hit_rate.py` scores retrieval on the golden set.
 - **Tests:** `tests/test_smoke_test.py`, `test_extract.py`, `test_extract_real_pdfs.py`, `test_chunking.py`, `test_embeddings.py`, `test_ingest.py`, `test_ingest_script.py`, `test_retrieve.py` and `test_hit_rate.py`.
 - **Still empty:** `answer`, `pipeline`, and the Ragas evals (`evals/run_evals.py`, `baseline.json`).
-- **Next:** the answer stage (`answer.py`: generate a cited answer, verify citations). Per `docs/citewise-workflow.md`: learn, grill, then spec. Before the spec, propose the three adversarial agents (see "How we work").
+- **Next:** the answer stage (`answer.py`: generate a cited answer, verify citations). Per `docs/citewise-workflow.md`: learn, grill, then spec. Run the `citation-checker` agent on answer and citation work (see "How we work").
 
 Planned interfaces are in the PRD's project structure. Update this file as modules and tests land.
 
@@ -35,7 +35,7 @@ Planned interfaces are in the PRD's project structure. Update this file as modul
 - **Source-driven** for anything framework- or service-specific (Supabase, MCP, Voyage, Anthropic SDK, Ragas): fetch the official docs page, cite it, and mark anything unverified.
 - **Workflow:** `docs/citewise-workflow.md`. Read it at the start of each new stage. Per stage: learn the concept first (`deeptutor` / `/teach`), grill with `interview-me`, then spec → plan → tasks, each approved. Use `/architect` for structural stages (retrieval, API).
 - **Build:** test-first, one task per "go", smallest change. Review with `/blast-radius` before committing, and `/interrogate` for answer and citation work. Also run, without being asked: `/security-and-hardening` for code that handles untrusted input (uploaded PDFs, model output); `/documentation-and-adrs` for a new dependency or a decision worth keeping (ADR in `docs/decisions/`); `/code-simplification` then `/code-review-and-quality` after each step, fixing what they find in the same step. In each step's report, name the skills that ran, with "n/a" and a reason for any that didn't apply.
-- **`answer.py`:** before writing its spec, propose the three adversarial agents in the workflow doc (citation checker, injection attacker, isolation tester) and ask the owner.
+- **`answer.py`:** the adversarial agents were decided 2026-12-14. `citation-checker` is in `.claude/agents/`: run it on every change to answering or citations. Build `injection-attacker` and `isolation-tester` at their own build tasks, not before.
 - **Ship:** through no-mistakes with `--skip ci` until CI exists. The repo is public, so PRs must not include screenshots or chat summaries.
 
 ## Environment
