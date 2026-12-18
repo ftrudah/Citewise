@@ -7,13 +7,13 @@ Plan: `tasks/plan.md` · Spec: `docs/specs/answer.md` · Previous: `tasks/archiv
   - Verify: `git show origin/main:.claude/agents/` lists it.
   - Files: none in this stage
 
-- [ ] **T1: config settings + `extract.UNREADABLE_LABELS`, test-first (Claude)**
+- [x] **T1: config settings + `extract.UNREADABLE_LABELS`, test-first (Claude)**
   - Tests first (`tests/test_extract.py`): `UNREADABLE_LABELS` holds exactly the six strings `_label` can return.
   - Then add `GENERATION_EFFORT`, `GENERATION_MAX_TOKENS` and `MIN_QUOTE_WORDS` to `config.py` (spec values), and export the tuple from `extract.py`, with `_label` using it. No behaviour change.
   - Verify: the full `pytest`, with no network; the existing extract tests pass unchanged.
   - Files: `citewise/config.py`, `citewise/extract.py`, `tests/test_extract.py`
 
-- [ ] **T2: dataclasses + `verify_citations`, test-first (Claude)**
+- [x] **T2: dataclasses + `verify_citations`, test-first (Claude)**
   - Tests first (`tests/test_answer.py`), pure, with canned `RetrievedChunk`s from the CDC falls text:
     - an exact match, spaces for line breaks, and the NFKC ligature verify;
     - a curly quote, a case change and an ellipsis fail with `"quote not found"`;
@@ -34,6 +34,7 @@ Plan: `tasks/plan.md` · Spec: `docs/specs/answer.md` · Previous: `tasks/archiv
     - all citations verified: one call, no warning;
     - zero chunks: no call, `answerable=False`;
     - refusal, `max_tokens`, bad JSON and an SDK `APIError` each raise `AnswerError` with the spec's fixed message.
+  - From T2's security review: `json.loads` can raise `RecursionError` on deeply nested output, not only `ValueError`; both become `"model returned invalid JSON"` (add a test).
   - Then write `SCHEMA`, `SYSTEM_PROMPT` (the spec's five rules), the cached default client and `generate` without the retry (a failed citation is returned as `verified=False` with the warning for now).
   - Verify: the full `pytest`, with no network. `/security-and-hardening` and `/interrogate` run.
   - Files: `citewise/answer.py`, `tests/test_answer.py`
