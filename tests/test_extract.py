@@ -547,3 +547,10 @@ def test_font_parse_limit_leaves_labels(tmp_path, monkeypatch):
 
 def test_unreadable_defaults_to_zero():
     assert Page(1, "1", "a").unreadable == 0
+
+
+def test_unreadable_labels_lists_exactly_what_label_can_return():
+    # answer.py flags citations by these strings, so the tuple must stay in step with _label.
+    returned = {citewise.extract._label(chr(unit)) for unit in range(0xD800, 0xE000)}
+    assert set(citewise.extract.UNREADABLE_LABELS) == returned
+    assert len(citewise.extract.UNREADABLE_LABELS) == 6

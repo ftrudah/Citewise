@@ -236,6 +236,18 @@ def _add_entries(font, fixes: dict[int, str]) -> None:
     font[NameObject("/ToUnicode")] = cmap
 
 
+# Every label _label can write; answer.py flags citations whose quote holds one.
+# A test keeps this in step with _label.
+UNREADABLE_LABELS = (
+    "[math letter or digit]",
+    "[emoji or symbol]",
+    "[CJK character]",
+    "[private-use glyph]",
+    "[rare character]",
+    "[unreadable character]",
+)
+
+
 def _label(half: str) -> str:
     """What a lone half says about the lost character (groups from docs/research/high-surrogate-key.csv)."""
     unit = ord(half)
