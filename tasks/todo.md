@@ -39,7 +39,7 @@ Plan: `tasks/plan.md` · Spec: `docs/specs/answer.md` · Previous: `tasks/archiv
   - Verify: the full `pytest`, with no network. `/security-and-hardening` and `/interrogate` run.
   - Files: `citewise/answer.py`, `tests/test_answer.py`
 
-- [ ] **T4: the retry turn, test-first (Claude)**
+- [x] **T4: the retry turn, test-first (Claude)**
   - Tests first:
     - a failure then a success gives two calls and a verified answer with no warning;
     - the second request repeats the first messages, appends the first response's content blocks unchanged as the assistant turn, then a user turn listing `statement <i>, citation <j> (<label>): <reason>`, which never contains the model's quote;

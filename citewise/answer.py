@@ -176,8 +176,11 @@ def _user_message(question: str, chunks: list[RetrievedChunk]) -> str:
     return f"{sources}\n\nQuestion: {question}"
 
 
-def _call(client, messages: list[dict]) -> dict:
-    """One request; anything but parseable JSON becomes an AnswerError with a fixed message."""
+def _call(client, messages: list[dict]) -> tuple[list, dict]:
+    """One request, giving the reply's content blocks and its parsed JSON.
+
+    Anything but parseable JSON becomes an AnswerError with a fixed message.
+    """
     try:
         response = client.messages.create(
             model=config.GENERATION_MODEL,
@@ -194,14 +197,42 @@ def _call(client, messages: list[dict]) -> dict:
         raise AnswerError("answer cut off at max_tokens")
     text = "".join(block.text for block in response.content if block.type == "text")
     try:
-        return json.loads(text)
+        return response.content, json.loads(text)
     except (ValueError, RecursionError):  # deep nesting raises RecursionError, not ValueError
         raise AnswerError("model returned invalid JSON") from None
 
 
+def _feedback(answer: Answer, sent: set[str]) -> str:
+    """The retry message, built only from positions, labels we sent and our fixed reasons.
+
+    The model's quotes and any label we didn't send are model output, so they're never echoed back.
+    """
+    failures = [
+        f"statement {i}, citation {j}" + (f" ({c.label})" if c.label in sent else "") + f": {c.reason}"
+        for i, statement in enumerate(answer.statements, start=1)
+        for j, c in enumerate(statement.citations, start=1)
+        if not c.verified
+    ]
+    return (
+        "These citations failed the check:\n" + "\n".join(failures) + "\n\nAnswer again, following the rules. "
+        "Each quote must be copied character for character from the source it cites."
+    )
+
+
 def generate(question: str, chunks: list[RetrievedChunk], *, client=None) -> Answer:
-    """Ask Claude, then check every citation against the chunks sent."""
+    """Ask Claude, check every citation, and retry once if any fail. At most two calls."""
     if not chunks:
         return Answer(answerable=False, statements=[], warning=None)
+    client = client or _client()
     messages = [{"role": "user", "content": _user_message(question, chunks)}]
-    return verify_citations(_call(client or _client(), messages), chunks)
+    content, raw = _call(client, messages)
+    answer = verify_citations(raw, chunks)
+    if answer.warning is None:
+        return answer
+    # The retry's answer replaces the first one whole. The first reply goes back unchanged,
+    # thinking blocks included, as the claude-api skill advises.
+    messages = messages + [  # a new list: the first request's list stays as it was sent
+        {"role": "assistant", "content": content},
+        {"role": "user", "content": _feedback(answer, set(_labelled(chunks)))},
+    ]
+    return verify_citations(_call(client, messages)[1], chunks)
