@@ -1,7 +1,7 @@
 """Answer a question from retrieved chunks and check every quote in code. The only Anthropic caller."""
 
 import json
-import unicodedata
+import re
 from dataclasses import dataclass
 from functools import cache
 from uuid import UUID
@@ -97,9 +97,13 @@ class Answer:
         return " ".join(s.text for s in self.statements) if self.answerable else NOT_IN_DOCUMENT
 
 
+_LIGATURES = str.maketrans({"\ufb00": "ff", "\ufb01": "fi", "\ufb02": "fl", "\ufb03": "ffi", "\ufb04": "ffl",
+                            "\ufb05": "st", "\ufb06": "st"})
+
+
 def _normalize(text: str) -> str:
-    """NFKC (ligatures become letters), then every whitespace run becomes one space."""
-    return " ".join(unicodedata.normalize("NFKC", text).split())
+    """Latin ligatures U+FB00-U+FB06 become letters (nothing else is folded), then every whitespace run becomes one space."""
+    return " ".join(text.translate(_LIGATURES).split())
 
 
 def _labelled(chunks: list[RetrievedChunk]) -> dict[str, RetrievedChunk]:
@@ -140,7 +144,7 @@ def _citation(label: str, quote: str, chunk: RetrievedChunk | None) -> Citation:
     wanted = _normalize(quote)
     if len(wanted.split()) < config.MIN_QUOTE_WORDS:
         reason = "quote too short"
-    elif wanted not in _normalize(chunk.content):
+    elif not re.search(rf"(?<!\w){re.escape(wanted)}(?!\w)", _normalize(chunk.content)):
         reason = "quote not found"
     else:
         reason = None

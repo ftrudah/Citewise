@@ -75,6 +75,21 @@ def test_anything_but_the_exact_text_fails(source, quote):
     assert (c.verified, c.reason) == (False, "quote not found")
 
 
+@pytest.mark.parametrize("content, quote", [
+    # Cut from inside "contraindicated", the quote reverses the source's meaning.
+    ("This drug is contraindicated in elderly patients with low blood pressure.",
+     "indicated in elderly patients with low blood pressure"),
+    (TUG.content, "e of 12 seconds or greater"),  # starts inside "time"
+    (TUG.content, "A time of 12 seconds or great"),  # ends inside "greater"
+    # Only ligatures are folded: a superscript 6 is not a plain 6.
+    ("Counts of about 10⁶ cells per mL are typical.", "about 106 cells per mL"),
+])
+def test_quote_cut_from_inside_a_word_or_folding_a_superscript_fails(content, quote):
+    chunk = RetrievedChunk(15, DOC, FILE, 51, "51", content, 0.5)
+    c = only_citation(verify_citations(raw(cite("S1", quote)), [chunk]))
+    assert (c.verified, c.reason) == (False, "quote not found")
+
+
 def test_quote_must_be_in_the_cited_chunk_not_just_any_chunk():
     c = only_citation(verify_citations(raw(cite("S2", "A time of 12 seconds or greater")), CHUNKS))
     assert (c.verified, c.reason) == (False, "quote not found")
