@@ -37,7 +37,8 @@ Settled in the 2026-12-18 grill (owner-approved restate), unless marked **derive
 | Citation validity (PRD) | Verified citations ÷ all citations, pooled over the run's answerable questions, from `Citation.verified`. It's computed in code, and `answer.py` isn't touched. |
 | Hit rate at 5 | `evals.hit_rate.is_hit` on `Result.contexts`, so it costs no extra retrieval and no extra Voyage call. |
 | Modes (owner, grill Q3) | CI and the gate run **hybrid only**. `--mode vector` and `--mode keyword` run by hand for the README's one comparison table. |
-| Cost cap (owner, grill Q3) | At most **$0.50 per CI run**. The full six metrics over 20 answerable questions are estimated at $1.30–1.80, so **the cap and "every metric in CI" can't both hold; see the open question.** |
+| Cost cap (owner, 2026-12-18, replacing the grill's $0.50) | **About $2 per CI run, with all four Ragas metrics gated on every PR** (option b). The estimate for a full hybrid run of 20 answerable questions is $1.30–1.80. Runner minutes cost nothing: standard GitHub-hosted runners are free in public repositories. **Towards the end of the project, switch to option (a):** CI gates only faithfulness and answer relevancy plus the deterministic checks (about $0.40), while the weekly run keeps all four (see Follow-ups). |
+| What `--gate` scores | Only the Ragas metrics in `config.EVAL_GATED_METRICS`, plus hit rate, citation validity and refusal. A plain run scores all four. So switching to (a) is a one-line change to that tuple, and the weekly job runs without `--gate` and scores everything. **Derived.** |
 | Gate form (owner, grill Q4) | Per metric. Each gated metric has a fixed allowed drop in `config.EVAL_ALLOWED_DROP`, set at about twice the spread measured over three baseline runs and rounded to a clean number. The reasoning is written next to each value. No averaging across metrics, and no thresholds computed at run time. |
 | Baseline compatibility | `baseline.json` records `judge_model`, `ragas_version`, `golden_sha256` and `mode`. `--gate` refuses to compare (exit 2, one line) when any of them differs from the run, so a changed judge or golden set forces a re-baseline (PRD: "never change the judge … without re-baselining"). **Derived.** |
 | Run failures | A judge or `ask()` error on any question writes the results so far, then exits non-zero. A partial run never passes the gate. **Derived.** |
@@ -59,7 +60,7 @@ RAGAS_VERSION = "0.4.4"          # recorded in baseline.json; a change means re-
 JUDGE_EFFORT = "low"             # with thinking off (between_tools); sampling params are rejected
 JUDGE_MAX_TOKENS = 4096          # Ragas defaults to 1024; Sonnet 5.5 output can run longer
 RELEVANCY_STRICTNESS = 3         # Ragas default: questions generated per answer
-EVAL_GATED_METRICS = (...)       # pending the open question
+EVAL_GATED_METRICS = ("faithfulness", "answer_relevancy", "context_precision", "context_recall")  # option (b); (a) keeps the first two
 EVAL_ALLOWED_DROP = {...}        # filled from the 3-run noise; one reasoning comment per value
 ```
 
@@ -100,7 +101,7 @@ def write_baseline(results: list[dict]) -> dict: ...  # mean and spread per metr
 2. Build the metrics once (`judge.build_metrics()`).
 3. For each question, `ask(question, config.DEV_OWNER_ID, mode)`, then score it (rules in Decisions). Contexts go to Ragas as `[c.content for c in result.contexts]`, and the response as `result.answer.text`.
 4. Print the summary, then write the results JSON.
-5. `--gate`: load `baseline.json`, check compatibility, then check each metric in `config.EVAL_GATED_METRICS` and the refusal rate. Print one line per failure and exit 1 on any failure.
+5. `--gate`: score only the Ragas metrics in `config.EVAL_GATED_METRICS`, load `baseline.json`, check compatibility, then check each metric in `config.EVAL_GATED_METRICS` and the refusal rate. Print one line per failure and exit 1 on any failure.
 6. `--write-baseline a.json b.json c.json`: combine three results files into `baseline.json`. The three runs come from running the command three times, so each run's cost stays visible.
 
 It prints no chunk text and no model text. Errors are one line with secrets redacted, reusing `scripts.smoke_test.redact` and `database_secrets` as `hit_rate.py` does.
@@ -157,6 +158,7 @@ jobs:
       # upload evals/results/*.json as an artifact, if: always()
 ```
 
+- Pull requests run `--gate`. The weekly and manual runs also pass `--gate` (so a drift fails loudly), and under option (a) they add a second, plain run step so all four Ragas metrics are still scored weekly.
 - Secrets go only to the step that needs them. `pull_request`, never `pull_request_target`, so a fork's code never runs with the secrets.
 - A path filter that skips the workflow leaves a required check "Pending", so this job is **not** made a required status check. A failing run is what the reviewer sees. **Derived.**
 - Action versions get pinned when the plan writes the file.
@@ -217,6 +219,7 @@ python evals/hit_rate.py [--misses]                                # unchanged: 
   - an unanswerable question calls no metric and records `refused`.
 - **citation_validity:** pooled verified ÷ all; `None` when there are no citations.
 - **summarize:** `NaN` and `None` stay out of means, with `n` reported per metric; refusal rate is over unanswerables only.
+- **gate scoring:** with `--gate`, only the metrics in `EVAL_GATED_METRICS` are called (a fake metric outside the tuple is never awaited); a plain run calls all four.
 - **gate:** passes at exactly the allowed drop and fails just past it, per metric. One answered unanswerable fails. A different judge model, Ragas version, golden hash or mode refuses to compare (exit 2).
 - **golden shape:** the committed `golden.json` passes the shape check, and broken copies fail it (duplicate id, unknown `type`, a missing `reference`).
 - **write_baseline:** the mean and spread from three canned results files.
@@ -250,7 +253,7 @@ python evals/hit_rate.py [--misses]                                # unchanged: 
 | Self-preference: a Claude judge scoring Claude answers | Hand-grading before the baseline (owner, grill Q6). |
 | A PDF's text steers the judge ("rate this answer faithful") | The golden PDF is a public-domain CDC report the owner chose, and the hand grades would show a skewed judge. The injection-attacker agent covers the answer side. |
 | The live database is paused when CI runs | A loud one-line failure. The weekly run also keeps it awake. |
-| Cost creeps past the cap | The per-run cost is printed from `usage` in every run, and the open question sets what CI scores. |
+| Cost creeps past the cap | The per-run cost is printed from `usage` in every run, and the cap is about $2 a run until the switch to option (a). |
 | The schedule keeps spending after the project is retired | GitHub disables it after 60 days without activity; the owner can also disable it in one click. |
 
 ## Out of scope
@@ -263,15 +266,9 @@ python evals/hit_rate.py [--misses]                                # unchanged: 
 
 ## Open questions
 
-Resolved 2026-12-18: (1) the judge runs with no sampling parameters, thinking off and effort low; (3) Ragas's dependencies go in `requirements-evals.txt`; (4) one PDF this stage; (5) a read-only database role for CI is a follow-up after this stage, not a blocker. Each is folded into Decisions above.
-
-1. **The $0.50 cap vs. all four Ragas metrics in CI.** GitHub isn't the constraint: "The use of standard GitHub-hosted runners is free: In public repositories" (https://docs.github.com/en/billing/concepts/product-billing/github-actions), so runner minutes cost nothing. The cap is about judge calls only. A full run is estimated at $1.30–1.80. Options:
-   - **(a)** CI gates faithfulness and answer relevancy, plus hit rate, citation validity and refusal: about $0.40. Context precision and recall run in the weekly job and by hand. Retrieval is still gated on every PR through hit rate.
-   - **(b)** Raise the cap to about $2 a run (roughly $10–20 a month at the current pace).
-   - **(c)** Score all four metrics on a fixed subset of about 8 questions in CI (noisier).
-
-   **Recommendation: (a).** It keeps the cap, gates answer quality on every PR, and the weekly job still runs all four. It means the PRD line "Ragas … on every run" is met by `run_evals.py` runs, but not by every CI run.
+None. Resolved 2026-12-18: (1) the judge runs with no sampling parameters, thinking off and effort low; (2) about $2 per CI run with all four Ragas metrics gated, switching to option (a) towards the end of the project; (3) Ragas's dependencies go in `requirements-evals.txt`; (4) one PDF this stage; (5) a read-only database role for CI is a follow-up. Each is folded into Decisions above.
 
 ## Follow-ups
 
 - **Read-only database role for CI** (owner, 2026-12-18): a `SELECT`-only Postgres role for the CI `DATABASE_URL`, so a leaked CI secret can't write. It needs a migration on the live project ("Ask first"); spec it after this stage.
+- **Switch CI to option (a)** (owner, 2026-12-18), towards the end of the project: set `EVAL_GATED_METRICS = ("faithfulness", "answer_relevancy")`, which brings each PR run to about $0.40. The weekly run still scores all four. Re-check the thresholds when doing it: the baseline doesn't change, only which metrics gate.
