@@ -6,9 +6,9 @@ One task per "go". Live tasks state their cost and wait for the owner before any
 
 ## Phase 1: foundations (no API cost)
 
-- [ ] **T1: resolve Ragas, `requirements-evals.txt`, ADR-004 (Claude; "Ask first" — the go on this task is the ask)**
+- [x] **T1: resolve Ragas, `requirements-evals.txt`, ADR-004 (Claude; "Ask first" — the go on this task is the ask)**
   - In a scratch venv built from `requirements.txt`, `pip install ragas==0.4.4` and record every package it adds or moves. If it moves an existing pin (`langchain-core`, `numpy`, `anthropic`, `pydantic`…), **stop and ask** before going on.
-  - Write `requirements-evals.txt`: `-r requirements.txt`, then `ragas==0.4.4` and every added package pinned. `requirements.txt` doesn't change.
+  - Write `requirements-evals.txt`: `-r requirements.txt`, then `ragas==0.4.4` and every added package pinned. (Done with option A, owner 2026-12-18: four pins in `requirements.txt` moved; see ADR-004.)
   - Write `docs/decisions/004-ragas-for-evals.md`: why Ragas, why 0.4.4, the dependency footprint, the analytics opt-out, the judge's sampling settings, and that `aiohttp` / `aiolimiter` / `tenacity` are `voyageai`'s dependencies (PRD open question 2).
   - Verify: a fresh venv installs `requirements-evals.txt` cleanly; `pip check` passes; the full `pytest` passes in it. `/security-and-hardening` (supply chain) and `/documentation-and-adrs` run.
   - Files: `requirements-evals.txt`, `docs/decisions/004-ragas-for-evals.md`
