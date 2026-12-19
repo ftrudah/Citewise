@@ -28,7 +28,7 @@ Settled in the 2026-12-18 grill (owner-approved restate), unless marked **derive
 |---|---|
 | Ragas version (PRD) | `ragas==0.4.4`, the latest 0.4.x on PyPI, using `ragas.metrics.collections` and `ragas.llms.llm_factory`, never the deprecated `evaluate()`. |
 | Metric classes | `Faithfulness`, `AnswerRelevancy`, `ContextPrecision` (it compares each chunk with the `reference`) and `ContextRecall`, all from `ragas.metrics.collections`, called with `await metric.ascore(...)`. |
-| Judge (PRD) | `config.JUDGE_MODEL = "claude-sonnet-5-5"` through `llm_factory(..., provider="anthropic", client=anthropic.AsyncAnthropic())`. **Temperature 0 can't be honored; see open question 1.** |
+| Judge (PRD) | `config.JUDGE_MODEL = "claude-sonnet-5-5"` through `llm_factory(..., provider="anthropic", client=anthropic.AsyncAnthropic())`. **No sampling parameters, thinking off, effort low** (owner, 2026-12-18, replacing the PRD's "temperature 0", which Sonnet 5.5 rejects): `thinking={"type": "between_tools"}` and `output_config={"effort": config.JUDGE_EFFORT}`, with no `temperature` or `top_p`. Repeatability comes from the 3-run noise measurement. |
 | Ragas calls Anthropic (owner, grill Q8) | A named exception to "only `answer.py` calls Anthropic": the judge client is built in one place, `evals/judge.py`, and nowhere else. `answer.py` is still the only caller in `citewise/`. |
 | Voyage for answer relevancy (PRD open question 3) | **Resolved: a small adapter.** Ragas 0.4.4 has no Voyage provider (its `embeddings/` folder has OpenAI, Google, Hugging Face, LiteLLM and Haystack only). `evals/judge.py` defines `VoyageEmbeddings(BaseRagasEmbedding)`, whose `embed_text` and `aembed_text` call `citewise.embeddings.embed_query`. Voyage is still called only from `embeddings.py`. Both texts compared are questions, so `input_type="query"` on both sides is right. **Derived.** |
 | Unanswerable questions (owner, grill Q5) | Scored only on "refused" (`Answer.answerable is False`). The gate needs 100%: one answered unanswerable fails the PR. They're left out of every Ragas average and of hit rate. |
@@ -37,7 +37,7 @@ Settled in the 2026-12-18 grill (owner-approved restate), unless marked **derive
 | Citation validity (PRD) | Verified citations ÷ all citations, pooled over the run's answerable questions, from `Citation.verified`. It's computed in code, and `answer.py` isn't touched. |
 | Hit rate at 5 | `evals.hit_rate.is_hit` on `Result.contexts`, so it costs no extra retrieval and no extra Voyage call. |
 | Modes (owner, grill Q3) | CI and the gate run **hybrid only**. `--mode vector` and `--mode keyword` run by hand for the README's one comparison table. |
-| Cost cap (owner, grill Q3) | At most **$0.50 per CI run**. The full six metrics over 20 answerable questions are estimated at $1.30–1.80, so **the cap and "every metric in CI" can't both hold; see open question 2.** |
+| Cost cap (owner, grill Q3) | At most **$0.50 per CI run**. The full six metrics over 20 answerable questions are estimated at $1.30–1.80, so **the cap and "every metric in CI" can't both hold; see the open question.** |
 | Gate form (owner, grill Q4) | Per metric. Each gated metric has a fixed allowed drop in `config.EVAL_ALLOWED_DROP`, set at about twice the spread measured over three baseline runs and rounded to a clean number. The reasoning is written next to each value. No averaging across metrics, and no thresholds computed at run time. |
 | Baseline compatibility | `baseline.json` records `judge_model`, `ragas_version`, `golden_sha256` and `mode`. `--gate` refuses to compare (exit 2, one line) when any of them differs from the run, so a changed judge or golden set forces a re-baseline (PRD: "never change the judge … without re-baselining"). **Derived.** |
 | Run failures | A judge or `ask()` error on any question writes the results so far, then exits non-zero. A partial run never passes the gate. **Derived.** |
@@ -45,9 +45,9 @@ Settled in the 2026-12-18 grill (owner-approved restate), unless marked **derive
 | Paused database (owner, grill Q2) | The first database error at connect time exits with one line: `database unreachable — a free Supabase project pauses after a week idle; resume it, then re-run`. Never a silent skip. |
 | Weekly run (owner, grill Q2) | `schedule` once a week plus `workflow_dispatch`. In a public repository GitHub disables scheduled workflows after 60 days with no repository activity, which matches the project's shelf life. Turning it off on purpose is one click in the Actions tab. |
 | Hand-grading (owner, grill Q6) | In this stage, before the baseline is committed. The owner grades 15–20 answers from one run; the agreement per metric is written down, and a metric the judge gets wrong can be changed or left out of the gate. |
-| Dependencies (owner, grill Q8) | `ragas==0.4.4` is approved as one decision in ADR-004, and it pulls in what it needs. **Correction to the grill:** `aiohttp`, `aiolimiter` and `tenacity` aren't stray pins. `pip show` lists `voyageai` as requiring all three, and `langchain-core` requires `tenacity` too. They're approved transitively with `voyageai`, which settles PRD open question 2 without removing them. Where Ragas's own dependencies are pinned is **open question 3**. |
+| Dependencies (owner, grill Q8) | `ragas==0.4.4` is approved as one decision in ADR-004, and it pulls in what it needs. **Correction to the grill:** `aiohttp`, `aiolimiter` and `tenacity` aren't stray pins. `pip show` lists `voyageai` as requiring all three, and `langchain-core` requires `tenacity` too. They're approved transitively with `voyageai`, which settles PRD open question 2 without removing them. Ragas and its own dependencies are pinned in a new `requirements-evals.txt` that starts with `-r requirements.txt` (owner, 2026-12-18). CI and eval runs install it; the deployed app installs only `requirements.txt`, so the Vercel function stays small. |
 | Ragas analytics | Ragas posts usage data to `https://t.explodinggradients.com` unless `RAGAS_DO_NOT_TRACK=true` (`ragas/_analytics.py`). `evals/judge.py` sets it before importing Ragas, and the workflow sets it in `env`. **Derived.** |
-| Golden set growth | 20 answerable + 4 unanswerable = 24, up from 11 + 3. Each new answerable entry gets `type` `paraphrased` or `keyword-heavy`; each unanswerable gets `unanswerable`. Claude drafts, and the owner reviews every question and reference. **Derived:** 24, because judge cost grows with each answerable question. A second PDF is **open question 4**. |
+| Golden set growth | 20 answerable + 4 unanswerable = 24, up from 11 + 3. Each new answerable entry gets `type` `paraphrased` or `keyword-heavy`; each unanswerable gets `unanswerable`. Claude drafts, and the owner reviews every question and reference. **Derived:** 24, because judge cost grows with each answerable question. One PDF, the CDC report, for this stage (owner, 2026-12-18): no second document, so `golden.json` keeps its single `source` and `hit_rate.py` is unchanged. The docent handbook stays in the database as a distractor. |
 | Results files | `evals/results/` is git-ignored. Each run writes `<UTC timestamp>-<mode>.json` holding per-question rows (ids, scores, refused, citation counts, page labels retrieved) and the summary. **No chunk text and no answer text are written**, so the files hold nothing from the PDF or the model. CI uploads the file as a workflow artifact. **Derived.** |
 
 ## Design
@@ -56,10 +56,10 @@ Settled in the 2026-12-18 grill (owner-approved restate), unless marked **derive
 
 ```python
 RAGAS_VERSION = "0.4.4"          # recorded in baseline.json; a change means re-baselining
-JUDGE_EFFORT = "low"             # pending open question 1
+JUDGE_EFFORT = "low"             # with thinking off (between_tools); sampling params are rejected
 JUDGE_MAX_TOKENS = 4096          # Ragas defaults to 1024; Sonnet 5.5 output can run longer
 RELEVANCY_STRICTNESS = 3         # Ragas default: questions generated per answer
-EVAL_GATED_METRICS = (...)       # pending open question 2
+EVAL_GATED_METRICS = (...)       # pending the open question
 EVAL_ALLOWED_DROP = {...}        # filled from the 3-run noise; one reasoning comment per value
 ```
 
@@ -148,7 +148,7 @@ jobs:
     env:
       RAGAS_DO_NOT_TRACK: "true"
     steps:
-      # checkout, setup-python 3.12, pip install, pytest, then:
+      # checkout, setup-python 3.12, pip install -r requirements-evals.txt, pytest, then:
       - run: python evals/run_evals.py --mode hybrid --gate
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -225,7 +225,7 @@ python evals/hit_rate.py [--misses]                                # unchanged: 
 ## Boundaries
 
 - **Always:** call the pipeline only through `pipeline.ask()`; take tunables from `config.py`; set `RAGAS_DO_NOT_TRACK`; redact secrets in every error line; run `pytest` before committing; treat chunk text and model output as untrusted (never printed raw, never written to results files).
-- **Ask first:** installing `ragas` and every change to `requirements*.txt`; any change to `answer.py`, `retrieve.py` or the golden PDF choice; changing the judge model, effort or Ragas version (each means re-baselining); a database role or any SQL; making the job a required status check.
+- **Ask first:** installing `ragas` and every change to `requirements*.txt`; a second golden PDF; any change to `answer.py`, `retrieve.py` or the golden PDF choice; changing the judge model, effort or Ragas version (each means re-baselining); a database role or any SQL; making the job a required status check.
 - **Never:** call Voyage outside `embeddings.py`, or Anthropic outside `answer.py` and `evals/judge.py`; print or commit `.env` or a key; use `pull_request_target`; put the docent handbook or the WPS/PDFBox PDFs in golden data; use Supabase MCP for anything but inspection.
 
 ## Success criteria
@@ -237,7 +237,7 @@ python evals/hit_rate.py [--misses]                                # unchanged: 
 - [ ] `baseline.json` is committed from three runs, and each threshold in `config.py` sits above the measured spread with its reasoning.
 - [ ] A deliberately worse PR (e.g. `TOP_K = 1` on a throwaway branch) fails the Actions job, and the normal one passes.
 - [ ] `pytest` passes with no network.
-- [ ] ADR-004 (Ragas) is written; CLAUDE.md, the PRD (success criteria, Commands, open questions 2 and 3, the Evals row) and the README are updated.
+- [ ] ADR-004 (Ragas) is written; CLAUDE.md, the PRD (success criteria, Commands, open questions 2 and 3, the Evals row) and the README are updated, including the PRD's Evals row and the plan's judge setup: "temperature 0" becomes "no sampling parameters, thinking off, effort low".
 - [ ] no-mistakes switches from `--skip ci` to running CI.
 
 ## Risks
@@ -245,12 +245,12 @@ python evals/hit_rate.py [--misses]                                # unchanged: 
 | Risk | Mitigation |
 |---|---|
 | Ragas 0.4.4's dependencies conflict with the current pins | Resolve them in a scratch venv first (plan task 1, "Ask first"), before any code depends on Ragas. |
-| instructor doesn't forward `thinking` / `output_config`, or mishandles Sonnet 5.5's response blocks | The one-sample smoke test checks it before any full run. The fallback is leaving thinking at its default and raising `JUDGE_MAX_TOKENS`, which costs more. |
+| instructor doesn't forward `thinking` / `output_config`, or mishandles Sonnet 5.5's response blocks | The one-sample smoke test checks it before any full run. The fallback is leaving thinking at its default and raising `JUDGE_MAX_TOKENS`, which costs more; that change comes back to the owner. |
 | Judge noise is larger than real regressions | The 3-run spread sets the thresholds; the deterministic metrics (hit rate, citation validity, refusal) anchor the judged ones. |
 | Self-preference: a Claude judge scoring Claude answers | Hand-grading before the baseline (owner, grill Q6). |
 | A PDF's text steers the judge ("rate this answer faithful") | The golden PDF is a public-domain CDC report the owner chose, and the hand grades would show a skewed judge. The injection-attacker agent covers the answer side. |
 | The live database is paused when CI runs | A loud one-line failure. The weekly run also keeps it awake. |
-| Cost creeps past the cap | The per-run cost is printed from `usage` in every run, and open question 2 sets what CI scores. |
+| Cost creeps past the cap | The per-run cost is printed from `usage` in every run, and the open question sets what CI scores. |
 | The schedule keeps spending after the project is retired | GitHub disables it after 60 days without activity; the owner can also disable it in one click. |
 
 ## Out of scope
@@ -263,13 +263,15 @@ python evals/hit_rate.py [--misses]                                # unchanged: 
 
 ## Open questions
 
-1. **Temperature 0 can't be sent (re-opens a settled PRD decision).** Sonnet 5.5 rejects non-default sampling values, and Ragas leaves them out for Anthropic on purpose. **Proposal:** replace "temperature 0" in the PRD and the plan with "no sampling parameters, thinking off (`thinking: {type: "between_tools"}`) at `JUDGE_EFFORT = "low"`". Repeatability then comes from the 3-run noise measurement, as already settled. If instructor won't forward `thinking`, keep the defaults and raise `JUDGE_MAX_TOKENS`.
-2. **The $0.50 cap vs. all four Ragas metrics in CI.** A full run is estimated at $1.30–1.80. Options:
+Resolved 2026-12-18: (1) the judge runs with no sampling parameters, thinking off and effort low; (3) Ragas's dependencies go in `requirements-evals.txt`; (4) one PDF this stage; (5) a read-only database role for CI is a follow-up after this stage, not a blocker. Each is folded into Decisions above.
+
+1. **The $0.50 cap vs. all four Ragas metrics in CI.** GitHub isn't the constraint: "The use of standard GitHub-hosted runners is free: In public repositories" (https://docs.github.com/en/billing/concepts/product-billing/github-actions), so runner minutes cost nothing. The cap is about judge calls only. A full run is estimated at $1.30–1.80. Options:
    - **(a)** CI gates faithfulness and answer relevancy, plus hit rate, citation validity and refusal: about $0.40. Context precision and recall run in the weekly job and by hand. Retrieval is still gated on every PR through hit rate.
    - **(b)** Raise the cap to about $2 a run (roughly $10–20 a month at the current pace).
    - **(c)** Score all four metrics on a fixed subset of about 8 questions in CI (noisier).
 
    **Recommendation: (a).** It keeps the cap, gates answer quality on every PR, and the weekly job still runs all four. It means the PRD line "Ragas … on every run" is met by `run_evals.py` runs, but not by every CI run.
-3. **Where Ragas's dependencies live.** Pinning Ragas and its dependency tree (`datasets`, `langchain-community`, `openai`, `instructor`…) in `requirements.txt` would also ship them to the Vercel app later, against PRD open question 1's function-size concern. **Recommendation:** a new `requirements-evals.txt` that starts with `-r requirements.txt` and pins the extra packages. CI and eval runs install it; the app doesn't.
-4. **A second PDF.** The plan says 2–3 documents. A second openly licensed PDF would make hybrid's advantage easier to show, but it changes `golden.json` to a per-question `source`, touches `hit_rate.py`, and adds ingest work. **Recommendation:** stay with the CDC report for this stage. The docent handbook already acts as a distractor in the database.
-5. **A read-only database role for CI.** CI only reads, but `DATABASE_URL` is the owner's full-access connection. A `SELECT`-only role would limit what a leaked CI secret could do, but it needs SQL on the live project ("Ask first"). **Recommendation:** a follow-up after this stage, not a blocker.
+
+## Follow-ups
+
+- **Read-only database role for CI** (owner, 2026-12-18): a `SELECT`-only Postgres role for the CI `DATABASE_URL`, so a leaked CI secret can't write. It needs a migration on the live project ("Ask first"); spec it after this stage.
