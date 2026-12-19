@@ -13,7 +13,7 @@ click==8.5.1
 cryptography==51.0.1
 distro==1.9.0
 docstring_parser==0.18.0
-filelock==4.2.10
+filelock==4.3.0
 fonttools==4.69.1
 frozenlist==1.8.0
 fsspec==2026.9.0

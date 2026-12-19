@@ -45,8 +45,8 @@ Accepted (owner-approved 2026-12-18)
 
 - Every package in `requirements-evals.txt` installed from a wheel; nothing was built from source, so no package's setup code ran.
 - `pip-audit -r requirements-evals.txt` found **no known advisories in any of the 39 packages Ragas adds**.
-- It did find two packages that were already pinned in `requirements.txt` before this decision. Changing them is "Ask first", so they're deferred and reported to the owner, not fixed here:
-  - `filelock` 4.2.10: 30 advisories (e.g. CVE-2026-144352), fixed in 4.3.0. They need another local account to tamper with a lock file. Citewise uses `filelock` only through the Hugging Face tokenizer cache, on a single-user machine and in a throwaway CI runner. Review by 2027-01-15, or sooner if the bump is approved.
+- It did find two packages that were already pinned in `requirements.txt` before this decision:
+  - `filelock` 4.2.10: 30 advisories (e.g. CVE-2026-144352), fixed in 4.3.0. **Bumped to 4.3.0** in its own commit (owner, 2026-12-18); `huggingface_hub` needs only `filelock>=3.10.0`. After the bump, `pip check` is clean, `pytest` passes in both venvs, `show_chunks.py` output is unchanged, and `pip-audit` lists only `orjson`.
   - `orjson` 3.13.0: 4 advisories (e.g. PYSEC-2026-4404), with no fixed release listed. It comes in through `langsmith`, which Citewise doesn't call (no tracing is configured). Review when a fixed release appears.
 
 ## Alternatives considered
