@@ -104,7 +104,7 @@ def write_baseline(results: list[dict]) -> dict: ...  # mean and spread per metr
 5. `--gate`: score only the Ragas metrics in `config.EVAL_GATED_METRICS`, load `baseline.json`, check compatibility, then check each metric in `config.EVAL_GATED_METRICS` and the refusal rate. Print one line per failure and exit 1 on any failure.
 6. `--write-baseline a.json b.json c.json`: combine three results files into `baseline.json`. The three runs come from running the command three times, so each run's cost stays visible.
 
-It prints no chunk text and no model text. Errors are one line with secrets redacted, reusing `scripts.smoke_test.redact` and `database_secrets` as `hit_rate.py` does.
+It prints no chunk text and no model text. One exception (owner, 2026-12-18, at plan approval): `--grading-sheet PATH` writes a local markdown file for hand-grading with each question, its reference, Citewise's answer (escaped as `scripts/ask.py` does) and the cited page labels. It's written only when asked, under the git-ignored `evals/results/`, and CI never passes it. Errors are one line with secrets redacted, reusing `scripts.smoke_test.redact` and `database_secrets` as `hit_rate.py` does.
 
 `hit_rate.py` stays as it is: it's the cheap retrieval-only check, and `run_evals.py` imports `is_hit` from it.
 

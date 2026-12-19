@@ -1,6 +1,6 @@
 # Plan: evals (Ragas scores, golden set, CI gate)
 
-Status: draft for review · Spec: `docs/specs/evals.md` (approved 2026-12-18) · Tasks: `tasks/evals-todo.md` · Previous: `tasks/archive/answer-plan.md`
+Status: approved 2026-12-18 · Spec: `docs/specs/evals.md` (approved 2026-12-18) · Tasks: `tasks/evals-todo.md` · Previous: `tasks/archive/answer-plan.md`
 
 ## Overview
 
@@ -68,4 +68,4 @@ T4 replaces these estimates with measured numbers before T8 starts; if a full ru
 
 ## Open questions
 
-1. **Hand-grading needs the answer text the judge scored**, but the spec keeps answer text out of results files and out of the terminal. Re-asking with `scripts/ask.py` would grade a different answer. **Proposal:** `run_evals.py --grading-sheet PATH` writes a local markdown file with each question, its reference, Citewise's answer and the cited page labels, model text escaped as `scripts/ask.py` does. It's written only when asked, the path is git-ignored (`evals/results/`), and CI never passes the flag. This amends the spec's "prints no chunk text and no model text" rule for this one opt-in file; it would land in T6.
+None. Resolved 2026-12-18 (owner): hand-grading uses `run_evals.py --grading-sheet PATH`, a local, git-ignored markdown file with each question, its reference, Citewise's answer (escaped) and the cited page labels. It's written only when asked and never in CI. The spec records it as an amendment.
