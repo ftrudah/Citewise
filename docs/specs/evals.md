@@ -1,6 +1,6 @@
 # Spec: evals (Ragas scores, golden set, CI gate)
 
-Status: draft for review · Last updated: 2026-12-18 · Parent: `docs/PRD.md` · Previous: `docs/specs/answer.md`
+Status: approved 2026-12-18 · Last updated: 2026-12-18 · Parent: `docs/PRD.md` · Previous: `docs/specs/answer.md`
 
 ## Objective
 
