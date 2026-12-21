@@ -9,83 +9,186 @@
   "questions": [
     {
       "id": "q01",
+      "type": "keyword-heavy",
       "question": "On the Timed Up and Go test, what time signals an increased risk of falls?",
       "page_label": "42",
-      "quote": "A time of 12 seconds or greater indicates an increased risk of falls."
+      "quote": "A time of 12 seconds or greater indicates an increased risk of falls.",
+      "reference": "A Timed Up and Go time of 12 seconds or more indicates an increased risk of falls."
     },
     {
       "id": "q02",
+      "type": "paraphrased",
       "question": "What score on CDC's 12-item self-assessment suggests a patient may be more likely to fall?",
       "page_label": "39",
-      "quote": "A score of 4 or more indicates that a patient may be at increased risk of falling."
+      "quote": "A score of 4 or more indicates that a patient may be at increased risk of falling.",
+      "reference": "A score of 4 or more on the Stay Independent questionnaire means the patient may be at increased risk of falling."
     },
     {
       "id": "q03",
+      "type": "paraphrased",
       "question": "Is there a shorter alternative to the full self-assessment questionnaire for screening?",
       "page_label": "40",
-      "quote": "A briefer screening tool—the three key questions"
+      "quote": "A briefer screening tool—the three key questions",
+      "reference": "Yes. The three key questions (Have you fallen in the past year? Do you feel unsteady when standing or walking? Are you worried about falling?) are a briefer screening tool, and a yes to any of them means the patient may be at increased risk of falling."
     },
     {
       "id": "q04",
+      "type": "paraphrased",
       "question": "How big a fall in blood pressure on changing position counts as a fall risk factor?",
       "page_label": "44",
-      "quote": "defined as a drop in systolic blood pressure of ≥20 mm Hg"
+      "quote": "defined as a drop in systolic blood pressure of ≥20 mm Hg",
+      "reference": "A drop in systolic blood pressure of 20 mm Hg or more, a drop in diastolic blood pressure of 10 mm Hg or more, or lightheadedness or dizziness on changing position counts as orthostatic hypotension, a fall risk factor."
     },
     {
       "id": "q05",
+      "type": "paraphrased",
       "question": "How often should patients in their late sixties be checked for their risk of falling?",
       "page_label": "38",
-      "quote": "screen them at least once a year for fall risk."
+      "quote": "screen them at least once a year for fall risk.",
+      "reference": "Patients 65 or older should be screened for fall risk at least once a year."
     },
     {
       "id": "q06",
+      "type": "paraphrased",
       "question": "Is it a good idea to give older patients one very large dose of vitamin D?",
       "page_label": "44",
-      "quote": "There is evidence that large bolus doses of vitamin D increase fall risk, and should be avoided."
+      "quote": "There is evidence that large bolus doses of vitamin D increase fall risk, and should be avoided.",
+      "reference": "No. Large bolus doses of vitamin D increase fall risk and should be avoided."
     },
     {
       "id": "q07",
+      "type": "paraphrased",
       "question": "What eyewear advice should an active patient who wears bifocals get for walking outdoors?",
       "page_label": "47",
-      "quote": "suggest they get single distance lenses to wear outside to reduce their fall risk."
+      "quote": "suggest they get single distance lenses to wear outside to reduce their fall risk.",
+      "reference": "If the patient wears bifocals and is fairly active, suggest single distance lenses to wear outside to reduce fall risk."
     },
     {
       "id": "q08",
+      "type": "paraphrased",
       "question": "How much more often do patients with dementia fall than patients without dementia?",
       "page_label": "45",
-      "quote": "Patients with dementia fall at eight times the rate of patients without dementia."
+      "quote": "Patients with dementia fall at eight times the rate of patients without dementia.",
+      "reference": "Patients with dementia fall at eight times the rate of patients without dementia."
     },
     {
       "id": "q09",
+      "type": "paraphrased",
       "question": "What share of its older patients did one New York health system screen a year after starting its program?",
       "page_label": "28",
-      "quote": "was able to screen up to 79% of older patients who sought primary care"
+      "quote": "was able to screen up to 79% of older patients who sought primary care",
+      "reference": "United Health Services in New York screened up to 79% of older patients who sought primary care one year after starting its fall prevention program."
     },
     {
       "id": "q10",
+      "type": "keyword-heavy",
       "question": "What counts as polypharmacy when assessing fall risk?",
       "page_label": "43",
-      "quote": "Polypharmacy (taking 4 or more of any medication) can also increase fall risk."
+      "quote": "Polypharmacy (taking 4 or more of any medication) can also increase fall risk.",
+      "reference": "Polypharmacy means taking 4 or more of any medication, and it can increase fall risk."
     },
     {
       "id": "q11",
+      "type": "paraphrased",
       "question": "Which quality improvement method does the plan suggest for guiding implementation?",
       "page_label": "29",
-      "quote": "such as the Plan-Do-Study-Act (PDSA) method."
+      "quote": "such as the Plan-Do-Study-Act (PDSA) method.",
+      "reference": "A standardized quality improvement approach such as the Plan-Do-Study-Act (PDSA) method."
+    },
+    {
+      "id": "q12",
+      "type": "keyword-heavy",
+      "question": "In OHSU's evaluation of its STEADI-based program, what share of older patients with orthostatic hypotension were treated?",
+      "page_label": "32",
+      "quote": "able to intervene and treat 85% of older patients with gait impairment, 97% with orthostatic hypotension",
+      "reference": "Oregon Health and Science University (OHSU) treated 97% of older patients with orthostatic hypotension, after screening nearly two-thirds of its older patients for fall risk."
+    },
+    {
+      "id": "q13",
+      "type": "paraphrased",
+      "question": "What is an example of a quick screening goal a clinic could set for the next three months?",
+      "page_label": "33",
+      "quote": "Screen 100 older adults for fall risk over the next quarter",
+      "reference": "Screen 100 older adults for fall risk over the next quarter, as a short-term win target."
+    },
+    {
+      "id": "q14",
+      "type": "keyword-heavy",
+      "question": "What incentive payment can a practice earn through an Advanced APM?",
+      "page_label": "35",
+      "quote": "Practices may earn a 5% incentive payment",
+      "reference": "Practices may earn a 5% incentive payment by improving patient care and taking on risk through an Advanced Alternative Payment Model (APM)."
+    },
+    {
+      "id": "q15",
+      "type": "paraphrased",
+      "question": "What result on the four-stage balance test shows a patient is at higher risk of falling?",
+      "page_label": "42",
+      "quote": "If the patient cannot hold the tandem stance for 10 seconds, they are considered at increased risk of falls.",
+      "reference": "A patient who cannot hold the tandem stance for 10 seconds is considered at increased risk of falls."
+    },
+    {
+      "id": "q16",
+      "type": "keyword-heavy",
+      "question": "What Snellen eye chart score indicates visual impairment?",
+      "page_label": "44",
+      "quote": "A score of 20/40 or higher indicates visual impairment.",
+      "reference": "On the Snellen eye chart, a score of 20/40 or higher indicates visual impairment."
+    },
+    {
+      "id": "q17",
+      "type": "paraphrased",
+      "question": "Who on the primary care team can help patients get to their specialist appointments?",
+      "page_label": "57",
+      "quote": "Arrange transportation to specialists",
+      "reference": "Panel coordinators or other Patient-Centered Medical Home team members can arrange transportation to specialists."
+    },
+    {
+      "id": "q18",
+      "type": "paraphrased",
+      "question": "What can be done about bladder leakage to lower an older patient's fall risk?",
+      "page_label": "48",
+      "quote": "Recommend timed voiding and/or pelvic floor exercises.",
+      "reference": "Recommend timed voiding and/or pelvic floor exercises, and refer to a pelvic floor physical therapist or a gynecologist who specializes in incontinence."
+    },
+    {
+      "id": "q19",
+      "type": "keyword-heavy",
+      "question": "Which questionnaire does the plan suggest for depression screening?",
+      "page_label": "45",
+      "quote": "Use the Patient Health Questionnaire (PHQ-2 or PHQ-9)",
+      "reference": "The Patient Health Questionnaire (PHQ-2 or PHQ-9), validated depression screening tools for primary care."
+    },
+    {
+      "id": "q20",
+      "type": "paraphrased",
+      "question": "How long does it usually take to lower a patient's fall risk?",
+      "page_label": "54",
+      "quote": "reducing fall risk often takes several weeks to months",
+      "reference": "Reducing fall risk often takes several weeks to months, and should be approached like managing a chronic disease such as diabetes or hypertension."
     },
     {
       "id": "u01",
+      "type": "unanswerable",
       "question": "How many hours a day should an older adult wear hip protectors?",
       "answerable": false
     },
     {
       "id": "u02",
+      "type": "unanswerable",
       "question": "Which CPT code should a practice bill for a Timed Up and Go test?",
       "answerable": false
     },
     {
       "id": "u03",
+      "type": "unanswerable",
       "question": "Do bed alarms reduce falls among nursing home residents?",
+      "answerable": false
+    },
+    {
+      "id": "u04",
+      "type": "unanswerable",
+      "question": "What daily dose of vitamin D, in international units, does the plan recommend for older adults at risk of falling?",
       "answerable": false
     }
   ]

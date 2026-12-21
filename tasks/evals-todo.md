@@ -13,12 +13,13 @@ One task per "go". Live tasks state their cost and wait for the owner before any
   - Verify: a fresh venv installs `requirements-evals.txt` cleanly; `pip check` passes; the full `pytest` passes in it. `/security-and-hardening` (supply chain) and `/documentation-and-adrs` run.
   - Files: `requirements-evals.txt`, `docs/decisions/004-ragas-for-evals.md`
 
-- [ ] **T2: golden shape check, then grow `golden.json` to 24 (Claude drafts, owner reviews every entry)**
+- [x] **T2: golden shape check, then grow `golden.json` to 24 (Claude drafts, owner reviews every entry)**
   - Tests first (`tests/test_run_evals.py`): `load_golden` accepts the committed file and rejects a duplicate id, an unknown `type`, `answerable` disagreeing with `type`, and an answerable entry missing `reference` or `quote`.
   - Then `load_golden` in a new `evals/run_evals.py` (no Ragas import at module level).
   - Add `type` to all 14 entries and a `reference` to the 11 answerable ones; add 9 answerable and 1 unanswerable questions from `data/cdc_coordinated_care_plan_falls_2021.pdf` (mix of `paraphrased` and `keyword-heavy`). Every quote is checked against `scripts/show_chunks.py` output so no quote crosses a chunk.
   - Verify: `pytest tests/test_run_evals.py tests/test_hit_rate.py`; then live, `python evals/hit_rate.py --misses` (24 small Voyage calls, a fraction of a cent) to see the new questions' hit rate. The owner approves the questions and references.
-  - Files: `evals/golden.json`, `evals/run_evals.py`, `tests/test_run_evals.py`
+  - Files: `evals/golden.json`, `evals/run_evals.py`, `tests/test_run_evals.py`, `tests/test_hit_rate.py` (its `golden_problems` check moved into `load_golden`)
+  - **Approved 2026-12-20 (owner):** 20 answerable (14 paraphrased, 6 keyword-heavy) and 4 unanswerable. Every quote appears on exactly one page and inside one chunk. Live hit rate at 5: vector 20/20, keyword 10/20, hybrid 17/20 (misses q08, q15, q18).
 
 - [ ] **T3: config + `evals/judge.py`, test-first (Claude)**
   - Tests first (`tests/test_judge.py`): `VoyageEmbeddings` calls an injected fake `embed` once per text in `embed_text` and `aembed_text` and returns its vector; `build_metrics(client=fake)` returns the four metrics sharing one judge, without a network call; `RAGAS_DO_NOT_TRACK == "true"` after importing `evals.judge`.
