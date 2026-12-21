@@ -6,7 +6,7 @@ Status: approved 2026-12-18 · Spec: `docs/specs/evals.md` (approved 2026-12-18)
 
 Build the eval harness from the risky end first. T1 proves Ragas 0.4.4 installs next to the current pins, and T4 proves the Sonnet judge and the Voyage adapter work on one hand-written sample, before anything else depends on them. Then the scoring logic is built with fakes, the golden set grows to 24, one live run feeds the owner's hand-grading, three runs set the baseline and the thresholds, and last the GitHub Actions job is wired and shown to fail on a deliberately worse branch.
 
-Every task before T4 runs with no API cost. The live tasks (T4, T8, T9, T11, T12) are watched by the owner and state their cost first.
+Every task before T4 runs with no API cost. The live tasks (T4, T7b, T8, T9, T11, T12) are watched by the owner and state their cost first.
 
 `/architect` is skipped: the workflow reserves it for structural stages (retrieval, API). This stage adds one module boundary (`evals/judge.py`), which the spec already fixed.
 
@@ -20,7 +20,8 @@ T1 requirements-evals.txt + ADR-004 (resolve Ragas against the current pins)
                 └── T6 run_evals CLI, results JSON, errors, grading sheet, fakes
                      └── T7 gate + write_baseline + compatibility, fakes
 T2 golden shape check + golden.json to 24 (owner reviews) ──┐
-                     T7 ────────────────────────────────────┴── T8 first live run + hand-grading (owner)
+                     T7 ────────────────────────────────────┴── T7b decide the retrieval mode (owner)
+                                                            └── T8 first live run + hand-grading (owner)
                                                                  └── T9 three baseline runs, thresholds (owner)
                                                                       └── T10 .github/workflows/evals.yml + secrets (owner sets them)
                                                                            └── T11 prove the gate: a worse branch fails, main passes
@@ -47,8 +48,9 @@ Each build task ends with `/code-simplification` then `/code-review-and-quality`
 | Task | What runs | Estimate |
 |---|---|---|
 | T4 | 1 sample × 4 metrics | under $0.10 |
-| T8 | 1 full hybrid run (24 questions) | ~$2 |
-| T9 | 3 full hybrid runs | ~$6 |
+| T7b | `hit_rate.py` runs only (Voyage embeds, no judge) | under $0.01 |
+| T8 | 1 full run in the chosen mode (24 questions) | ~$2 |
+| T9 | 3 full runs in the chosen mode | ~$6 |
 | T11 | 2 CI runs (worse branch, then main) | ~$4 |
 | T12 | 1 vector + 1 keyword run | ~$4 |
 | **Total** | | **~$16** |
@@ -63,6 +65,7 @@ T4 replaces these estimates with measured numbers before T8 starts; if a full ru
 | instructor drops `thinking` / `output_config`, or can't parse Sonnet 5.5's response | High | T4 checks the request actually sent (SDK debug logging, no secrets) and the parsed result. Fallback (thinking on, higher `JUDGE_MAX_TOKENS`) is "Ask first". |
 | Real cost per run is well above the estimate | Med | T4 measures `usage`; the stop-and-ask line above. |
 | The judge disagrees with the owner's grades on a metric | Med | T8 finds it before the baseline; the metric is changed or left out of `EVAL_GATED_METRICS` with the owner. |
+| Hybrid retrieves worse than vector (17/20 against 20/20 on 2026-12-20), so the baseline and CI would lock in the weaker mode | High | T7b, added 2026-12-20 (owner): find the cause and choose the mode before the paid runs. |
 | A reference answer is wrong, so precision and recall are wrong | Med | The owner checks every reference against the PDF page in T2. |
 | The free-plan project is paused at a live task | Low | `scripts/smoke_test.py` first; the owner unpauses. |
 

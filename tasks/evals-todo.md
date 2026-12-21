@@ -62,6 +62,15 @@ One task per "go". Live tasks state their cost and wait for the owner before any
 - [ ] `pytest` passes with no network; the harness runs end to end on fakes.
 - [ ] The owner says go for the paid runs.
 
+- [ ] **T7b: decide the retrieval mode before the baseline (Claude measures, owner decides; under $0.01)** (added 2026-12-20)
+  - Why: hybrid scored 17/20 and vector 20/20 at 5 on the 24-question set. ADR-003 left "whether hybrid earns its place" to this set, and T8 onward pays for runs in one mode.
+  - Find the cause: for q08, q15 and q18, the rank of the chunk holding the quote in the vector leg, the keyword leg and the merged list.
+  - Compare with `hit_rate.py`: hybrid as it is, hybrid with the keyword leg weighted lower in RRF, and vector alone.
+  - The owner picks one: weight the keyword leg lower, make vector the default, or keep hybrid. Any change to `retrieve.py` or the default mode is "Ask first", built test-first.
+  - Limits to state with the result: 20 questions on one PDF, and vector is already at 20/20, so hybrid can tie on this set but not win. A weight tuned on these questions may not carry over.
+  - Record it in a new ADR. If the choice isn't hybrid, update the mode in the spec, the PRD and T8–T12, which are written for hybrid.
+  - Files: `docs/decisions/`, maybe `citewise/retrieve.py`, `citewise/config.py`, `docs/specs/evals.md`, `docs/PRD.md`
+
 ## Phase 3: live runs (owner watches each; costs from T4's measurement)
 
 - [ ] **T8: first full hybrid run + hand-grading (owner; ~$2)**
