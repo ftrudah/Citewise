@@ -27,15 +27,15 @@ One task per "go". Live tasks state their cost and wait for the owner before any
   - Verify: the full `pytest` with no network. `/security-and-hardening` runs.
   - Files: `citewise/config.py`, `evals/judge.py`, `tests/test_judge.py`
 
-- [ ] **T4: live smoke test — one hand-written sample, all four metrics (owner watches; under $0.10)**
+- [x] **T4: live smoke test — one hand-written sample, all four metrics (owner watches; under $0.10)**
   - A throwaway script in the job's tmp folder (not committed) scores one sample written from page 42 of the CDC report: a question, a two-claim answer with one unsupported claim, two contexts, a reference.
   - Check: each metric returns a number in [0, 1]; faithfulness is 0.5; the request sent carries `thinking` and `output_config` and no `temperature` (SDK debug log, keys never printed); `usage` per call is recorded.
   - Record the measured tokens and cost per question in the spec's Cost section, and recompute the full-run estimate. Over $2.50 a run, or instructor dropping `thinking`: **stop and ask**.
   - Files: `docs/specs/evals.md` (Cost section)
 
 ### Checkpoint A (after T1–T4)
-- [ ] `pytest` passes with no network.
-- [ ] The judge works live on one sample, at a measured cost.
+- [x] `pytest` passes with no network.
+- [x] The judge works live on one sample, at a measured cost.
 - [ ] The owner says go for the harness.
 
 ## Phase 2: the harness (no API cost)

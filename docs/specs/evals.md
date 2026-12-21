@@ -81,7 +81,7 @@ def build_metrics(client=None) -> dict[str, BaseMetric]:
 ```
 
 - `llm_factory(config.JUDGE_MODEL, provider="anthropic", client=client or anthropic.AsyncAnthropic(), max_tokens=config.JUDGE_MAX_TOKENS, ...)`. With `provider="anthropic"`, Ragas sends `temperature` and `top_p` only if the caller passes them, and uses instructor's JSON mode, because "instructor's default Anthropic mode forces a tool call, which current Claude models reject" (`ragas/llms/base.py`, 0.4.4).
-- `thinking` and `output_config` reach the Messages request through Ragas and instructor, with no sampling parameters. `tests/test_judge.py` checks the request body the real SDK builds over a fake transport (2026-12-20). That the live API accepts it, and that Sonnet's replies parse, is still **unverified** until the one-sample smoke test (T4).
+- `thinking` and `output_config` reach the Messages request through Ragas and instructor, with no sampling parameters. `tests/test_judge.py` checks the request body the real SDK builds over a fake transport (2026-12-20). The live API accepts it and Sonnet's replies parse (T4, 2026-12-20).
 
 ### `evals/run_evals.py` (new)
 
@@ -172,12 +172,23 @@ Judge calls per answerable question, counted in the 0.4.4 source:
 | Metric | Calls | Estimated input | Estimated output |
 |---|---|---|---|
 | Faithfulness | 2 (statements, then verdicts against all 5 chunks) | ~5K | ~0.5K |
-| Answer relevancy | 3 (`strictness`) + 2 Voyage embeds | ~2.5K | ~0.3K |
+| Answer relevancy | 3 (`strictness`) + 4 Voyage embeds | ~2.5K | ~0.3K |
 | Context precision | 5 (one per chunk) | ~9K | ~0.8K |
 | Context recall | 1 | ~4K | ~0.3K |
 | **All four** | **11** | **~20K ≈ $0.04** | **~2K ≈ $0.02** |
 
 So about **$0.06–0.08 per answerable question** with thinking off, and **$1.30–1.80 per full hybrid run** of 20 answerable questions. `ask()` adds about $0.001 a question. These are **estimates**: the input figures assume Ragas's prompt templates (2–7 KB of source each) come to about 1–1.5K tokens. The smoke test measures real usage on one sample, and the plan re-checks the numbers before any full run.
+
+**Measured 2026-12-20 (T4, one sample with 2 contexts):** 8 judge calls, no retries, 13,988 input and 744 output tokens, **$0.035**. Scores: faithfulness 0.50 (one of two claims was unsupported, on purpose), answer relevancy 0.63, context precision 1.00, context recall 1.00. Every request carried `thinking: between_tools`, `effort: low` and `max_tokens: 4096` with no sampling parameters, and every reply was one text block that parsed first time.
+
+| Metric | Calls | Input tokens | Output tokens |
+|---|---|---|---|
+| faithfulness | 2 | 3,424 | 292 |
+| answer_relevancy | 3 | 2,772 | 161 |
+| context_precision | 2 | 4,326 | 174 |
+| context_recall | 1 | 3,466 | 117 |
+
+Projected to 5 contexts, that's about **$0.06–0.07 per question and $1.12–1.44 per full run**, under the $2.50 stop line. The high end assumes every chunk is at the 500-token limit and twice the output. Instructor tries a call up to 3 times when a reply doesn't parse, so repeated parse failures would raise the cost; T8 compares the real spend with this.
 
 The stage's one-off live cost: three baseline runs plus the hand-grading run, about **$5–8**.
 
