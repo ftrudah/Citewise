@@ -81,7 +81,7 @@ def build_metrics(client=None) -> dict[str, BaseMetric]:
 ```
 
 - `llm_factory(config.JUDGE_MODEL, provider="anthropic", client=client or anthropic.AsyncAnthropic(), max_tokens=config.JUDGE_MAX_TOKENS, ...)`. With `provider="anthropic"`, Ragas sends `temperature` and `top_p` only if the caller passes them, and uses instructor's JSON mode, because "instructor's default Anthropic mode forces a tool call, which current Claude models reject" (`ragas/llms/base.py`, 0.4.4).
-- Whether extra keyword arguments such as `thinking` and `output_config` reach `messages.create` through instructor is **unverified**. Ragas merges them into the call's arguments; the one-sample smoke test checks it.
+- `thinking` and `output_config` reach the Messages request through Ragas and instructor, with no sampling parameters. `tests/test_judge.py` checks the request body the real SDK builds over a fake transport (2026-12-20). That the live API accepts it, and that Sonnet's replies parse, is still **unverified** until the one-sample smoke test (T4).
 
 ### `evals/run_evals.py` (new)
 

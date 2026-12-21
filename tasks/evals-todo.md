@@ -21,7 +21,7 @@ One task per "go". Live tasks state their cost and wait for the owner before any
   - Files: `evals/golden.json`, `evals/run_evals.py`, `tests/test_run_evals.py`, `tests/test_hit_rate.py` (its `golden_problems` check moved into `load_golden`)
   - **Approved 2026-12-20 (owner):** 20 answerable (14 paraphrased, 6 keyword-heavy) and 4 unanswerable. Every quote appears on exactly one page and inside one chunk. Live hit rate at 5: vector 20/20, keyword 10/20, hybrid 17/20 (misses q08, q15, q18).
 
-- [ ] **T3: config + `evals/judge.py`, test-first (Claude)**
+- [x] **T3: config + `evals/judge.py`, test-first (Claude)**
   - Tests first (`tests/test_judge.py`): `VoyageEmbeddings` calls an injected fake `embed` once per text in `embed_text` and `aembed_text` and returns its vector; `build_metrics(client=fake)` returns the four metrics sharing one judge, without a network call; `RAGAS_DO_NOT_TRACK == "true"` after importing `evals.judge`.
   - Then add `RAGAS_VERSION`, `JUDGE_EFFORT`, `JUDGE_MAX_TOKENS`, `RELEVANCY_STRICTNESS` and `EVAL_GATED_METRICS` to `config.py` (spec values; `EVAL_ALLOWED_DROP` waits for T9), and write `evals/judge.py`: `llm_factory(..., provider="anthropic")` with `thinking={"type": "between_tools"}`, `output_config={"effort": JUDGE_EFFORT}` and `max_tokens=JUDGE_MAX_TOKENS`, no sampling parameters.
   - Verify: the full `pytest` with no network. `/security-and-hardening` runs.
