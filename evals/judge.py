@@ -7,7 +7,7 @@ import asyncio
 import os
 from collections.abc import Callable
 
-os.environ.setdefault("RAGAS_DO_NOT_TRACK", "true")  # Ragas posts usage data otherwise; set before importing it
+os.environ["RAGAS_DO_NOT_TRACK"] = "true"  # Ragas posts usage data otherwise; set before importing it
 
 import anthropic
 from ragas.embeddings.base import BaseRagasEmbedding

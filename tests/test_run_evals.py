@@ -6,7 +6,9 @@ from uuid import UUID
 
 import pytest
 
+from citewise import config
 from citewise.answer import Answer, Citation, Statement
+from citewise.extract import extract_pages
 from citewise.pipeline import Result
 from citewise.retrieve import RetrievedChunk
 from evals import run_evals
@@ -39,8 +41,21 @@ def test_committed_golden_set_passes_the_shape_check():
     golden = run_evals.load_golden()
 
     answerable = [q for q in golden["questions"] if q.get("answerable", True)]
-    assert len(golden["questions"]) >= 20
-    assert len(golden["questions"]) - len(answerable) >= 3
+    assert len(answerable) >= 20
+    assert len(golden["questions"]) - len(answerable) >= 4
+
+
+def test_each_committed_quote_is_on_its_own_page_and_no_other():
+    golden = run_evals.load_golden()
+    pdf = config.DATA_DIR / golden["source"]["filename"]
+    if not pdf.exists():
+        pytest.skip(f"needs data/{pdf.name}; download link in evals/golden.json")
+    pages = {page.label: " ".join(page.text.split()) for page in extract_pages(pdf)}
+
+    found = {q["id"]: [label for label, text in pages.items() if " ".join(q["quote"].split()) in text]
+             for q in golden["questions"] if q["type"] != "unanswerable"}
+
+    assert found == {q["id"]: [q["page_label"]] for q in golden["questions"] if q["type"] != "unanswerable"}
 
 
 def test_a_well_formed_file_loads(tmp_path):
@@ -53,11 +68,17 @@ def test_a_well_formed_file_loads(tmp_path):
     (lambda qs: qs[0].pop("type"), "q01 has unknown type None"),
     (lambda qs: qs[0].update(answerable=False), "q01: answerable must be true unless type is unanswerable"),
     (lambda qs: qs[2].pop("answerable"), "u01: answerable must be false when type is unanswerable"),
-    (lambda qs: qs[0].pop("reference"), "q01 is missing reference"),
-    (lambda qs: qs[0].update(quote="  "), "q01 is missing quote"),
-    (lambda qs: qs[1].update(page_label=""), "q02 is missing page_label"),
-    (lambda qs: qs[2].update(question=""), "u01 is missing question"),
-    (lambda qs: qs[0].update(page_label=13), "q01: page_label must be a string"),
+    (lambda qs: qs[0].pop("reference"), "q01: reference must be"),
+    (lambda qs: qs[0].update(quote="  "), "q01: quote must be"),
+    (lambda qs: qs[0].update(quote=12), "q01: quote must be"),
+    (lambda qs: qs[1].update(page_label=""), "q02: page_label must be"),
+    (lambda qs: qs[2].update(question=""), "u01: question must be"),
+    (lambda qs: qs[2].update(answerable="false"), "u01: answerable must be false"),
+    (lambda qs: qs[0].update(answerable="no"), "q01: answerable must be true"),
+    (lambda qs: qs[0].pop("id"), "question 1: id must be"),
+    (lambda qs: qs[0].update(page_label=" 13"), "q01: page_label must be"),
+    (lambda qs: qs.clear(), "no questions"),
+    (lambda qs: qs[0].update(page_label=13), "q01: page_label must be"),
 ])
 def test_a_broken_entry_is_rejected_by_name(tmp_path, change, message):
     with pytest.raises(ValueError, match=message):

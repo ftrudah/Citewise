@@ -49,13 +49,13 @@ Each build task ends with `/code-simplification` then `/code-review-and-quality`
 |---|---|---|
 | T4 | 1 sample × 4 metrics | under $0.10 |
 | T7b | `hit_rate.py` runs only (Voyage embeds, no judge) | under $0.01 |
-| T8 | 1 full run in the chosen mode (24 questions) | ~$2 |
-| T9 | 3 full runs in the chosen mode | ~$6 |
-| T11 | 2 CI runs (worse branch, then main) | ~$4 |
-| T12 | 1 vector + 1 keyword run | ~$4 |
-| **Total** | | **~$16** |
+| T8 | 1 full run in the chosen mode (24 questions) | ~$1.50 |
+| T9 | 3 full runs in the chosen mode | ~$4.50 |
+| T11 | 2 CI runs (worse branch, then main) | ~$3 |
+| T12 | 1 vector + 1 keyword run | ~$3 |
+| **Total** | | **~$12** |
 
-T4 replaces these estimates with measured numbers before T8 starts; if a full run measures over $2.50, stop and ask.
+These use T4's measurement (2026-12-20): $1.12–1.44 a run, rounded up. If a full run measures over $2.50, stop and ask.
 
 ## Risks
 

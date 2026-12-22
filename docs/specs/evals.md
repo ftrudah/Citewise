@@ -15,7 +15,7 @@ This covers PRD user story 5 ("a pull request that lowers answer quality past a 
 2. Answerable questions get faithfulness, answer relevancy, context precision, context recall, hit rate at 5 and citation validity. Unanswerable questions get only "refused", and stay out of every other average.
 3. `evals/golden.json` holds at least 20 questions: at least 3 unanswerable, every entry with a `type`, and every answerable entry with a `reference` answer, all reviewed by the owner.
 4. `evals/baseline.json` is committed. It holds three runs' scores, their mean and spread per metric, and what they were measured with (judge model, Ragas version, golden-set hash, mode).
-5. `python evals/run_evals.py --mode hybrid --gate` exits non-zero when any gated metric's mean drops below its baseline mean by more than its threshold in `config.py`, when any unanswerable question is answered, or when the run can't be compared with the baseline.
+5. `python evals/run_evals.py --mode hybrid --gate` exits non-zero when the mean of a gated Ragas metric, hit rate or citation validity drops below its baseline by more than its threshold in `config.py`, when a gated Ragas metric scored fewer questions than in any baseline run, when any unanswerable question is answered, or when the run can't be compared with the baseline.
 6. `.github/workflows/evals.yml` runs the gate on pull requests that touch the code or the eval files, and on a weekly schedule. A paused database fails the job with a one-line message saying so.
 7. The judge is checked against the owner's hand grades of 15–20 answers before the baseline is committed, and the agreement is written down.
 8. Unit tests need no network, no API keys and no database.
@@ -38,7 +38,7 @@ Settled in the 2026-12-18 grill (owner-approved restate), unless marked **derive
 | Hit rate at 5 | `evals.hit_rate.is_hit` on `Result.contexts`, so it costs no extra retrieval and no extra Voyage call. |
 | Modes (owner, grill Q3) | CI and the gate run **hybrid only**. `--mode vector` and `--mode keyword` run by hand for the README's one comparison table. |
 | Cost cap (owner, 2026-12-18, replacing the grill's $0.50) | **About $2 per CI run, with all four Ragas metrics gated on every PR** (option b). The estimate for a full hybrid run of 20 answerable questions is $1.30–1.80. Runner minutes cost nothing: standard GitHub-hosted runners are free in public repositories. **Towards the end of the project, switch to option (a):** CI gates only faithfulness and answer relevancy plus the deterministic checks (about $0.40), while the weekly run keeps all four (see Follow-ups). |
-| What `--gate` scores | Only the Ragas metrics in `config.EVAL_GATED_METRICS`, plus hit rate, citation validity and refusal. A plain run scores all four. So switching to (a) is a one-line change to that tuple, and the weekly job runs without `--gate` and scores everything. **Derived.** |
+| What `--gate` scores | Only the Ragas metrics in `config.EVAL_GATED_METRICS`, plus hit rate, citation validity and refusal. A plain run scores all four. So switching to (a) is a one-line change to that tuple, and the weekly job adds a second run without `--gate` that scores everything. **Derived.** |
 | Gate form (owner, grill Q4) | Per metric. Each gated metric has a fixed allowed drop in `config.EVAL_ALLOWED_DROP`, set at about twice the spread measured over three baseline runs and rounded to a clean number. The reasoning is written next to each value. No averaging across metrics, and no thresholds computed at run time. |
 | Baseline compatibility | `baseline.json` records `judge_model`, `ragas_version`, `golden_sha256` and `mode`. `--gate` refuses to compare (exit 2, one line) when any of them differs from the run, so a changed judge or golden set forces a re-baseline (PRD: "never change the judge … without re-baselining"). **Derived.** |
 | Run failures | A judge or `ask()` error on any question writes the results so far, then exits non-zero. A partial run never passes the gate. **Derived.** |
@@ -69,7 +69,7 @@ EVAL_ALLOWED_DROP = {...}        # filled from the 3-run noise; one reasoning co
 ### `evals/judge.py` (new; the only place Ragas and the judge are built)
 
 ```python
-os.environ.setdefault("RAGAS_DO_NOT_TRACK", "true")  # before any ragas import
+os.environ["RAGAS_DO_NOT_TRACK"] = "true"  # before any ragas import
 
 class VoyageEmbeddings(BaseRagasEmbedding):
     """Ragas embeddings over citewise.embeddings.embed_query (the only Voyage caller)."""
@@ -96,11 +96,11 @@ def gate(summary: dict, baseline: dict) -> list[str]: ...   # one message per fa
 def write_baseline(results: list[dict]) -> dict: ...  # mean and spread per metric over 3 results files
 ```
 
-1. Load `golden.json` and check its shape: unique ids, `type` in the three values, `answerable` false exactly when `type == "unanswerable"`, a non-empty `reference` and `quote` on every answerable entry.
+1. Load `golden.json` and check its shape: unique ids, `type` in the three values, `answerable` false exactly when `type == "unanswerable"`, `answerable` a real JSON boolean, and `question`, `page_label`, `quote` and `reference` non-empty strings with no stray spaces on every answerable entry.
 2. Build the metrics once (`judge.build_metrics()`).
 3. For each question, `ask(question, config.DEV_OWNER_ID, mode)`, then score it (rules in Decisions). Contexts go to Ragas as `[c.content for c in result.contexts]`, and the response as `result.answer.text`.
 4. Print the summary, then write the results JSON.
-5. `--gate`: score only the Ragas metrics in `config.EVAL_GATED_METRICS`, load `baseline.json`, check compatibility, then check each metric in `config.EVAL_GATED_METRICS` and the refusal rate. Print one line per failure and exit 1 on any failure.
+5. `--gate`: score only the Ragas metrics in `config.EVAL_GATED_METRICS`, load `baseline.json`, check compatibility, then check each metric in `config.EVAL_GATED_METRICS`, hit rate, citation validity and the refusal rate. A gated Ragas metric also fails when it scored fewer questions than the lowest `n` of the three baseline runs, so a judge that stops scoring can't pass on what's left. Citation validity is exempt: its `n` counts citations, which vary. Print one line per failure and exit 1 on any failure.
 6. `--write-baseline a.json b.json c.json`: combine three results files into `baseline.json`. The three runs come from running the command three times, so each run's cost stays visible.
 
 It prints no chunk text and no model text. One exception (owner, 2026-12-18, at plan approval): `--grading-sheet PATH` writes a local markdown file for hand-grading with each question, its reference, Citewise's answer (escaped as `scripts/ask.py` does) and the cited page labels. It's written only when asked, under the git-ignored `evals/results/`, and CI never passes it. Errors are one line with secrets redacted, reusing `scripts.smoke_test.redact` and `database_secrets` as `hit_rate.py` does.
@@ -122,10 +122,10 @@ It prints no chunk text and no model text. One exception (owner, 2026-12-18, at 
 ```json
 {"created": "2026-12-…", "mode": "hybrid", "judge_model": "claude-sonnet-5-5", "ragas_version": "0.4.4",
  "golden_sha256": "…", "n_answerable": 20, "n_unanswerable": 4,
- "metrics": {"faithfulness": {"runs": [0.0, 0.0, 0.0], "mean": 0.0, "spread": 0.0}, "...": {}}}
+ "metrics": {"faithfulness": {"runs": [0.0, 0.0, 0.0], "mean": 0.0, "spread": 0.0, "n": 20}, "...": {}}}
 ```
 
-`spread` is max minus min over the three runs.
+`spread` is max minus min over the three runs, and `n` is the lowest count scored in any of them.
 
 ### `.github/workflows/evals.yml` (new)
 
@@ -187,9 +187,9 @@ So about **$0.06–0.08 per answerable question** with thinking off, and **$1.30
 | context_precision | 2 | 4,326 | 174 |
 | context_recall | 1 | 3,466 | 117 |
 
-Projected to 5 contexts, that's about **$0.06–0.07 per question and $1.12–1.44 per full run**, under the $2.50 stop line. The high end assumes every chunk is at the 500-token limit and twice the output. Instructor tries a call up to 3 times when a reply doesn't parse, so repeated parse failures would raise the cost; T8 compares the real spend with this.
+Projected to 5 contexts, that's about **$0.06–0.07 per question and $1.12–1.44 per full run**, under the $2.50 stop line. The high end assumes every chunk is at the 500-token limit and twice the output. Instructor sends a call up to **4 times** when a reply doesn't parse or is refused (measured 2026-12-21 over a fake transport; `tests/test_judge.py` pins it), so repeated failures would raise the cost. Its error message includes the judge's raw reply, so `run_evals.py` never prints it. T8 compares the real spend with this.
 
-The stage's one-off live cost: three baseline runs plus the hand-grading run, about **$5–8**.
+The stage's paid runs (T8, T9, T11, T12) come to about **$12** at the high end of that range; the plan has the breakdown.
 
 ## Source notes
 

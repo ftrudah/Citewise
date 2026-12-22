@@ -25,29 +25,34 @@ METRIC_INPUTS = {  # what each Ragas metric's ascore takes
 }
 
 
+def _is_clean_text(value) -> bool:
+    return isinstance(value, str) and value != "" and value == value.strip()
+
+
 def load_golden(path: Path = GOLDEN_PATH) -> dict:
     """Read the golden set and check its shape; a bad entry raises ValueError naming it."""
     golden = json.loads(path.read_text(encoding="utf-8"))
     if not golden.get("source", {}).get("filename"):
         raise ValueError("no source.filename")
+    if not golden.get("questions"):
+        raise ValueError("no questions")
     seen = set()
-    for q in golden["questions"]:
+    for number, q in enumerate(golden["questions"], start=1):
         qid = q.get("id")
+        if not _is_clean_text(qid):
+            raise ValueError(f"question {number}: id must be a non-empty string with no stray spaces")
         if qid in seen:
             raise ValueError(f"duplicate id {qid}")
         seen.add(qid)
         if q.get("type") not in TYPES:
             raise ValueError(f"{qid} has unknown type {q.get('type')!r}")
         unanswerable = q["type"] == "unanswerable"
-        if q.get("answerable", True) == unanswerable:
+        if q.get("answerable", True) is not (not unanswerable):  # `is`: the string "false" counts as true elsewhere
             rule = "false when type is unanswerable" if unanswerable else "true unless type is unanswerable"
             raise ValueError(f"{qid}: answerable must be {rule}")
-        required = ("question",) if unanswerable else ("question", "page_label", "quote", "reference")
-        for field in required:
-            if not str(q.get(field) or "").strip():
-                raise ValueError(f"{qid} is missing {field}")
-        if not unanswerable and not isinstance(q["page_label"], str):  # a JSON number never equals the stored label
-            raise ValueError(f"{qid}: page_label must be a string")
+        for field in ("question",) if unanswerable else ("question", "page_label", "quote", "reference"):
+            if not _is_clean_text(q.get(field)):
+                raise ValueError(f"{qid}: {field} must be a non-empty string with no stray spaces")
     return golden
 
 

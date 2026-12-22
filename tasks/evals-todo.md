@@ -48,12 +48,14 @@ One task per "go". Live tasks state their cost and wait for the owner before any
 
 - [ ] **T6: the `run_evals.py` CLI, results JSON, errors, grading sheet, test-first (Claude)**
   - Tests first, with fake `ask` and fake metrics injected into `main`: one summary table printed; one results file written under a tmp `evals/results/` with ids, scores, flags, counts and page labels and **no chunk or answer text**; a `psycopg.OperationalError` at the first `ask` exits non-zero with the spec's one-line "database unreachable" message; any other error writes partial results and exits non-zero, with keys redacted; `--grading-sheet` (if the owner accepts the plan's open question) writes the escaped answers only when asked.
+  - Also test (audit, 2026-12-21): a judge error prints fixed text and the question id, never the exception's message, which holds the judge's raw reply; the run's judge requests, tokens and cost, retries included, come from `usage` and are printed and saved.
+  - Use one `asyncio.run` for the whole run: with one per question, a reused client fails on the second.
   - Then write `main()` and add `evals/results/` to `.gitignore`.
   - Verify: the full `pytest` with no network. `/security-and-hardening` runs.
   - Files: `evals/run_evals.py`, `tests/test_run_evals.py`, `.gitignore`
 
 - [ ] **T7: `--gate`, `--write-baseline`, compatibility check, test-first (Claude)**
-  - Tests first: `--gate` calls only the Ragas metrics in `EVAL_GATED_METRICS` (a fake outside the tuple is never awaited); `gate` passes at exactly the allowed drop and fails just past it, per metric; one answered unanswerable fails; a different `judge_model`, `ragas_version`, `golden_sha256` or `mode` exits 2 with one line; `write_baseline` gives the mean and spread from three canned results files.
+  - Tests first: `--gate` calls only the Ragas metrics in `EVAL_GATED_METRICS` (a fake outside the tuple is never awaited); `gate` passes at exactly the allowed drop and fails just past it, per metric; one answered unanswerable fails; hit rate and citation validity are gated too; a gated Ragas metric that scored fewer questions than the baseline's lowest `n` fails, but fewer citations doesn't; a different `judge_model`, `ragas_version`, `golden_sha256` or `mode` exits 2 with one line; `write_baseline` gives the mean and spread from three canned results files.
   - Then write them.
   - Verify: the full `pytest` with no network.
   - Files: `evals/run_evals.py`, `tests/test_run_evals.py`
@@ -73,16 +75,16 @@ One task per "go". Live tasks state their cost and wait for the owner before any
 
 ## Phase 3: live runs (owner watches each; costs from T4's measurement)
 
-- [ ] **T8: first full hybrid run + hand-grading (owner; ~$2)**
+- [ ] **T8: first full hybrid run + hand-grading (owner; ~$1.50)**
   - `python scripts/smoke_test.py`, then `python evals/run_evals.py --mode hybrid --grading-sheet evals/results/grading.md`.
   - The owner grades 15–20 answered questions for faithfulness (supported / not) and relevancy (answers it / partly / no), against the PDF pages. Claude computes agreement per metric with the judge's scores.
   - Write the agreement into the spec (Decisions and Success criteria). A metric the judge gets wrong is changed or taken out of `EVAL_GATED_METRICS`, with the owner.
   - Files: `docs/specs/evals.md`, maybe `citewise/config.py`
 
-- [ ] **T9: three baseline runs, thresholds (owner; ~$6)**
+- [ ] **T9: three baseline runs, thresholds (owner; ~$4.50)**
   - Run hybrid three times; `--write-baseline` the three results files into `evals/baseline.json`.
   - Set `EVAL_ALLOWED_DROP` per gated metric at about twice the measured spread, rounded, with a one-line reason each; hit rate at about one question's worth unless its spread says otherwise.
-  - Verify: `python evals/run_evals.py --mode hybrid --gate` against the new baseline passes (a fourth run, ~$2; skip it if the owner prefers, since T11 repeats it in CI).
+  - Verify: `python evals/run_evals.py --mode hybrid --gate` against the new baseline passes (a fourth run, ~$1.50; skip it if the owner prefers, since T11 repeats it in CI).
   - Files: `evals/baseline.json`, `citewise/config.py`
 
 - [ ] **T10: `.github/workflows/evals.yml` (Claude writes; owner adds the three repository secrets)**
@@ -91,11 +93,11 @@ One task per "go". Live tasks state their cost and wait for the owner before any
   - Verify: `/security-and-hardening` (workflow permissions, secret scope, no `pull_request_target`). The first real run is T11.
   - Files: `.github/workflows/evals.yml`
 
-- [ ] **T11: prove the gate (owner; ~$4)**
+- [ ] **T11: prove the gate (owner; ~$3)**
   - A throwaway branch sets `TOP_K = 1` and opens a PR: the job runs and fails, naming the metrics that dropped. Then the stage's PR (or a no-op PR) passes. Close the throwaway PR without merging.
   - Files: none kept
 
-- [ ] **T12: vector and keyword runs for the README table (owner; ~$4)**
+- [ ] **T12: vector and keyword runs for the README table (owner; ~$3)**
   - `run_evals.py --mode vector` and `--mode keyword`; with T9's hybrid mean, one table of all six metrics plus refusal per mode.
   - Files: `README.md`
 
