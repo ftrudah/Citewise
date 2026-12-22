@@ -90,9 +90,8 @@ python evals/run_evals.py [--mode hybrid|vector|keyword] [--gate] [--write-basel
 ```
 
 ```python
-def score_question(entry: dict, result: Result, metrics: dict, filename: str) -> dict: ...
-def summarize(rows: list[dict]) -> dict: ...          # means per metric, n, refusal rate, citation validity
-def citation_validity(answers: list[Answer]) -> float | None: ...
+async def score_question(entry: dict, result: Result, metrics: dict, filename: str) -> dict: ...  # one results row
+def summarize(rows: list[dict]) -> dict: ...          # means per metric, n, refusal rate, pooled citation validity
 def gate(summary: dict, baseline: dict) -> list[str]: ...   # one message per failed check; [] passes
 def write_baseline(results: list[dict]) -> dict: ...  # mean and spread per metric over 3 results files
 ```

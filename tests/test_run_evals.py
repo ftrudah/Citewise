@@ -1,8 +1,14 @@
+import asyncio
 import copy
 import json
+from types import SimpleNamespace
+from uuid import UUID
 
 import pytest
 
+from citewise.answer import Answer, Citation, Statement
+from citewise.pipeline import Result
+from citewise.retrieve import RetrievedChunk
 from evals import run_evals
 
 GOOD = {
@@ -63,3 +69,131 @@ def test_a_missing_source_filename_is_rejected(tmp_path):
 
     with pytest.raises(ValueError, match="no source.filename"):
         run_evals.load_golden(write(tmp_path, golden))
+
+
+DOC = UUID(int=1)
+ANSWERABLE, UNANSWERABLE = GOOD["questions"][0], GOOD["questions"][2]
+HIT = RetrievedChunk(1, DOC, "golden.pdf", 13, "13", "Check the patient's\nhistory first.", 0.5)
+OTHER = RetrievedChunk(2, DOC, "golden.pdf", 14, "14", "Unrelated text.", 0.4)
+REFUSAL = Answer(False, [], None)
+
+
+class FakeMetric:
+    def __init__(self, value):
+        self.value, self.calls = value, []
+
+    async def ascore(self, **kwargs):
+        self.calls.append(kwargs)
+        return SimpleNamespace(value=self.value)
+
+
+def fake_metrics(**values):
+    defaults = {"faithfulness": 0.9, "answer_relevancy": 0.8, "context_precision": 0.7, "context_recall": 0.6}
+    return {name: FakeMetric(value) for name, value in {**defaults, **values}.items()}
+
+
+def answered(*verified):
+    """Two statements; one citation per flag, all on the first."""
+    citations = [Citation("S1", 1, DOC, "golden.pdf", 13, "13", "a quote", ok, None, False) for ok in verified]
+    return Answer(True, [Statement("History first.", citations), Statement("Then greet.", [])], None)
+
+
+def score(entry, answer, contexts, metrics):
+    return asyncio.run(run_evals.score_question(entry, Result(answer, contexts), metrics, "golden.pdf"))
+
+
+def test_an_answered_question_gets_every_metric_with_the_right_inputs():
+    metrics = fake_metrics()
+
+    row = score(ANSWERABLE, answered(True, False), [HIT, OTHER], metrics)
+
+    question = {"user_input": "What comes first?"}
+    response = {"response": "History first. Then greet."}
+    reference = {"reference": "The history comes first."}
+    contexts = {"retrieved_contexts": [HIT.content, OTHER.content]}
+    assert metrics["faithfulness"].calls == [question | response | contexts]
+    assert metrics["answer_relevancy"].calls == [question | response]
+    assert metrics["context_precision"].calls == [question | reference | contexts]
+    assert metrics["context_recall"].calls == [question | reference | contexts]
+    assert row == {
+        "id": "q01", "type": "paraphrased", "refused": False, "hit": True, "page_labels": ["13", "14"],
+        "citations": 2, "citations_verified": 1,
+        "scores": {"faithfulness": 0.9, "answer_relevancy": 0.8, "context_precision": 0.7, "context_recall": 0.6},
+    }
+
+
+def test_a_wrongly_refused_question_scores_retrieval_only():
+    metrics = fake_metrics()
+
+    row = score(ANSWERABLE, REFUSAL, [OTHER], metrics)
+
+    assert metrics["faithfulness"].calls == metrics["answer_relevancy"].calls == []
+    assert row["scores"] == {
+        "faithfulness": None, "answer_relevancy": 0.0, "context_precision": 0.7, "context_recall": 0.6}
+    assert (row["refused"], row["hit"]) == (True, False)
+
+
+def test_zero_contexts_scores_zero_without_a_judge_call():
+    metrics = fake_metrics()
+
+    row = score(ANSWERABLE, REFUSAL, [], metrics)
+
+    assert all(m.calls == [] for m in metrics.values())
+    assert set(row["scores"].values()) == {0.0}
+    assert row["page_labels"] == []
+
+
+@pytest.mark.parametrize("answer, refused", [(REFUSAL, True), (answered(True), False)])
+def test_an_unanswerable_question_records_only_the_refusal(answer, refused):
+    metrics = fake_metrics()
+
+    row = score(UNANSWERABLE, answer, [HIT], metrics)
+
+    assert all(m.calls == [] for m in metrics.values())
+    assert (row["refused"], row["hit"], row["scores"]) == (refused, None, {})
+
+
+def test_nan_from_the_judge_is_recorded_as_not_scored():
+    row = score(ANSWERABLE, answered(True), [HIT], fake_metrics(faithfulness=float("nan")))
+
+    assert row["scores"]["faithfulness"] is None
+
+
+def test_only_the_metrics_passed_in_are_scored():
+    metrics = {"context_recall": FakeMetric(0.6)}
+
+    assert score(ANSWERABLE, answered(True), [HIT], metrics)["scores"] == {"context_recall": 0.6}
+
+
+def row(id, type="paraphrased", refused=False, hit=True, citations=0, verified=0, **scores):
+    return {"id": id, "type": type, "refused": refused, "hit": hit, "page_labels": [],
+            "citations": citations, "citations_verified": verified, "scores": scores}
+
+
+def test_summarize_leaves_unscored_out_of_means_and_reports_n():
+    rows = [
+        row("q01", citations=3, verified=3, faithfulness=1.0, answer_relevancy=0.8),
+        row("q02", citations=1, verified=0, faithfulness=0.5, answer_relevancy=0.6),
+        row("q03", refused=True, hit=False, faithfulness=None, answer_relevancy=0.0),
+        row("u01", type="unanswerable", refused=True, hit=None),
+        row("u02", type="unanswerable", refused=False, hit=None, citations=6, verified=6),
+    ]
+
+    assert run_evals.summarize(rows) == {
+        "metrics": {
+            "faithfulness": {"mean": 0.75, "n": 2},
+            "answer_relevancy": {"mean": pytest.approx(1.4 / 3), "n": 3},
+            "hit_rate": {"mean": pytest.approx(2 / 3), "n": 3},
+            "citation_validity": {"mean": 0.75, "n": 4},  # pooled 3 of 4, not the 0.5 average of 3/3 and 0/1
+        },
+        "refusal_rate": {"mean": 0.5, "n": 2},
+        "wrong_refusals": 1,
+    }
+
+
+def test_summarize_gives_none_when_nothing_was_scored():
+    summary = run_evals.summarize([row("q01", refused=True, hit=False, faithfulness=None)])
+
+    assert summary["metrics"]["faithfulness"] == {"mean": None, "n": 0}
+    assert summary["metrics"]["citation_validity"] == {"mean": None, "n": 0}
+    assert summary["refusal_rate"] == {"mean": None, "n": 0}

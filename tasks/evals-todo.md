@@ -36,11 +36,11 @@ One task per "go". Live tasks state their cost and wait for the owner before any
 ### Checkpoint A (after T1–T4)
 - [x] `pytest` passes with no network.
 - [x] The judge works live on one sample, at a measured cost.
-- [ ] The owner says go for the harness.
+- [x] The owner says go for the harness (2026-12-21).
 
 ## Phase 2: the harness (no API cost)
 
-- [ ] **T5: `score_question`, `citation_validity`, `summarize`, test-first (Claude)**
+- [x] **T5: `score_question`, `citation_validity`, `summarize`, test-first (Claude)**
   - Tests first, with a fake `Result` and fake metrics whose `ascore` returns canned values and records its arguments: an answered answerable question calls all four with contexts as `.content` strings and the response as `Answer.text`; a refused answerable one calls neither faithfulness nor relevancy, sets relevancy 0 and scores precision and recall; zero contexts calls nothing that needs contexts; an unanswerable one calls nothing and records `refused`; `citation_validity` is pooled verified ÷ all and `None` with no citations; `summarize` leaves `NaN`/`None` out of means and reports `n` per metric and the refusal rate over unanswerables only.
   - Then write them in `evals/run_evals.py`.
   - Verify: the full `pytest` with no network.

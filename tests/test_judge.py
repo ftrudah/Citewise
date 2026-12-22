@@ -1,6 +1,7 @@
 """evals/judge.py. No network: the Anthropic SDK is real, but its HTTP transport is a fake."""
 
 import asyncio
+import inspect
 import json
 import os
 
@@ -12,6 +13,7 @@ import anthropic
 import httpx2
 
 from citewise import config
+from evals import run_evals
 from evals import judge  # before ragas._analytics, which caches the opt-out on first use
 from ragas import _analytics
 
@@ -87,3 +89,11 @@ def test_missing_api_key_fails_with_a_clear_message(monkeypatch):
 
     with pytest.raises(RuntimeError, match="ANTHROPIC_API_KEY is not set"):
         judge.build_metrics()
+
+
+def test_run_evals_passes_each_real_metric_the_inputs_it_takes():
+    metrics = judge.build_metrics(client=fake_client({}, []))
+
+    taken = {name: set(inspect.signature(m.ascore).parameters) for name, m in metrics.items()}
+
+    assert taken == {name: set(inputs) for name, inputs in run_evals.METRIC_INPUTS.items()}
