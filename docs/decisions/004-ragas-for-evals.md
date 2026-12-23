@@ -21,7 +21,7 @@ Accepted (owner-approved 2026-12-18)
 ## Decision
 
 1. **Pin `ragas==0.4.4`** (Apache-2.0), the latest 0.4.x on PyPI on 2026-12-18. Use only `ragas.metrics.collections` and `ragas.llms.llm_factory`, never the deprecated `evaluate()`.
-2. **Put it in a new `requirements-evals.txt`.** The file starts with `-r requirements.txt`, then pins 39 packages: Ragas and the 38 it adds, including `instructor` 1.18.0 (MIT), `openai` 3.74.1 (Apache-2.0), `langchain` 1.7.0, `langchain-community` 0.4.2 (MIT), `datasets` 5.2.0 (Apache 2.0), `pandas`, `pyarrow` and `scipy`. CI and eval runs install it; the deployed app installs only `requirements.txt`.
+2. **Put it in a new `requirements-evals.txt`.** The file starts with `-r requirements.txt`, then pins 38 packages: Ragas and 37 others it adds, including `instructor` 1.18.0 (MIT), `openai` 3.74.1 (Apache-2.0), `langchain` 1.7.0, `langchain-community` 0.4.2 (MIT), `datasets` 5.2.0 (Apache 2.0), `pandas`, `pyarrow` and `scipy`. CI and eval runs install it; the deployed app installs only `requirements.txt`.
 3. **Move four pins in `requirements.txt`** (owner, 2026-12-18, option A), so the app and the evals run the same versions and the gate tests what ships:
 
    | Package | Was | Now | Why |
@@ -30,6 +30,8 @@ Accepted (owner-approved 2026-12-18)
    | `langsmith` | 0.14.17 | 0.18.0 | resolved together with `langchain-core` |
    | `langchain-protocol` | 0.0.21 | 0.0.22 | resolved together with `langchain-core` |
    | `jiter` | 0.19.0 | 0.18.0 | `instructor` needs `<0.19`; `anthropic` and `openai` accept it |
+
+   The `langsmith` move also swaps a dependency: 0.14.17 needs `orjson`, but 0.18.0 needs `meteorjson` instead. So `requirements.txt` pins `meteorjson==3.13.0` and no longer pins `orjson`, which nothing pinned needs.
 
 4. **Turn off Ragas's analytics.** Ragas posts usage data to `https://t.explodinggradients.com` unless `RAGAS_DO_NOT_TRACK=true` (`ragas/_analytics.py`). `evals/judge.py` sets it before importing Ragas, and the CI workflow sets it in `env`.
 5. **No sampling parameters on the judge.** Sonnet 5.5 rejects non-default `temperature` and `top_p`, and Ragas 0.4.4 leaves them out for Anthropic unless the caller sets them (`_map_anthropic_params`). The judge runs with thinking off (`between_tools`) at effort `low` instead of the PRD's "temperature 0" (owner, 2026-12-18).
@@ -43,11 +45,19 @@ Accepted (owner-approved 2026-12-18)
 
 ### Supply-chain check (2026-12-18)
 
-- Every package in `requirements-evals.txt` installed from a wheel; nothing was built from source, so no package's setup code ran.
+- Every package then in `requirements-evals.txt` installed from a wheel; nothing was built from source, so no package's setup code ran.
 - `pip-audit -r requirements-evals.txt` found **no known advisories in any of those 39 packages**.
 - It did find two packages that were already pinned in `requirements.txt` before this decision:
   - `filelock` 4.2.10: 30 advisories (e.g. CVE-2026-144352), fixed in 4.3.0. **Bumped to 4.3.0** in its own commit (owner, 2026-12-18); `huggingface_hub` needs only `filelock>=3.10.0`. After the bump, `pip check` is clean, `pytest` passes in both venvs, `show_chunks.py` output is unchanged, and `pip-audit` lists only `orjson`.
-  - `orjson` 3.13.0: 4 advisories (e.g. PYSEC-2026-4404), with no fixed release listed. It comes in through `langsmith`, which Citewise doesn't call (no tracing is configured). Review when a fixed release appears.
+  - `orjson` 3.13.0: 4 advisories (e.g. PYSEC-2026-4404), with no fixed release listed. It is no longer pinned (see the pin moves above).
+
+### `meteorjson` (checked 2026-12-21)
+
+- It is Trail of Bits' temporary fork of `orjson`, maintained until 2027-05-31.
+- The cp312 macOS and manylinux x86_64 wheels on PyPI have build provenance from `trailofbits/meteorjson`.
+- Three medium GitHub advisories affect 3.13.0, with no fixed release: GHSA-qqhf-38q8-r27p, GHSA-qrww-563p-hxwh and GHSA-42ff-wvjr-wm4m. PyPI does not list them.
+- Extracting and chunking the CDC PDF loads neither `meteorjson`, `orjson` nor `langsmith`.
+- Follow-up: bump when a fixed release ships, and revisit before the maintenance end date.
 
 ## Alternatives considered
 

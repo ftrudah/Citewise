@@ -1,7 +1,7 @@
 """Score Citewise on the golden set: four Ragas metrics, hit rate at 5, citation validity, refusals.
 
-Spec: docs/specs/evals.md. Run from the repo root:
-    python evals/run_evals.py [--mode hybrid|vector|keyword] [--gate]
+Spec: docs/specs/evals.md. Provides load_golden, score_question and summarize; the command line
+arrives in T6 and T7.
 """
 
 import json
@@ -13,7 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from citewise.pipeline import Result  # noqa: E402
-from evals.hit_rate import is_hit  # noqa: E402
+from evals.hit_rate import _labels, is_hit  # noqa: E402
 
 GOLDEN_PATH = Path(__file__).resolve().parent / "golden.json"
 TYPES = ("paraphrased", "keyword-heavy", "unanswerable")
@@ -32,8 +32,8 @@ def _is_clean_text(value) -> bool:
 def load_golden(path: Path = GOLDEN_PATH) -> dict:
     """Read the golden set and check its shape; a bad entry raises ValueError naming it."""
     golden = json.loads(path.read_text(encoding="utf-8"))
-    if not golden.get("source", {}).get("filename"):
-        raise ValueError("no source.filename")
+    if not _is_clean_text(golden.get("source", {}).get("filename")):
+        raise ValueError("source.filename must be a non-empty string with no stray spaces")
     if not golden.get("questions"):
         raise ValueError("no questions")
     seen = set()
@@ -85,7 +85,7 @@ async def score_question(entry: dict, result: Result, metrics: dict, filename: s
         "type": entry["type"],
         "refused": refused,
         "hit": None if unanswerable else is_hit(result.contexts, entry, filename),
-        "page_labels": [c.page_label for c in result.contexts],
+        "page_labels": [_labels([c], filename) for c in result.contexts],
         "citations": len(citations),
         "citations_verified": sum(c.verified for c in citations),
         "scores": scores,

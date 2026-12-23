@@ -85,10 +85,11 @@ def test_a_broken_entry_is_rejected_by_name(tmp_path, change, message):
         run_evals.load_golden(write(tmp_path, broken(change)))
 
 
-def test_a_missing_source_filename_is_rejected(tmp_path):
-    golden = {**GOOD, "source": {}}
+@pytest.mark.parametrize("source", [{}, {"filename": "golden.pdf "}, {"filename": 12}])
+def test_a_bad_source_filename_is_rejected(tmp_path, source):
+    golden = {**GOOD, "source": source}
 
-    with pytest.raises(ValueError, match="no source.filename"):
+    with pytest.raises(ValueError, match="source.filename must be"):
         run_evals.load_golden(write(tmp_path, golden))
 
 
@@ -152,6 +153,14 @@ def test_a_wrongly_refused_question_scores_retrieval_only():
     assert row["scores"] == {
         "faithfulness": None, "answer_relevancy": 0.0, "context_precision": 0.7, "context_recall": 0.6}
     assert (row["refused"], row["hit"]) == (True, False)
+
+
+def test_a_page_from_another_document_is_labelled_with_its_filename():
+    other_doc = RetrievedChunk(3, UUID(int=2), "handbook.pdf", 13, "13", "Unrelated text.", 0.3)
+
+    row = score(ANSWERABLE, answered(True), [other_doc, HIT], fake_metrics())
+
+    assert (row["page_labels"], row["hit"]) == (["handbook.pdf:13", "13"], True)
 
 
 def test_zero_contexts_scores_zero_without_a_judge_call():
