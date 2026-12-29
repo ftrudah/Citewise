@@ -40,7 +40,7 @@ Settled in the 2026-12-18 grill (owner-approved restate), unless marked **derive
 | Cost cap (owner, 2026-12-18, replacing the grill's $0.50) | **About $2 per CI run, with all four Ragas metrics gated on every PR** (option b). The estimate for a full hybrid run of 20 answerable questions is $1.30–1.80. Runner minutes cost nothing: standard GitHub-hosted runners are free in public repositories. **Towards the end of the project, switch to option (a):** CI gates only faithfulness and answer relevancy plus the deterministic checks (about $0.40), while the weekly run keeps all four (see Follow-ups). |
 | What `--gate` scores | Only the Ragas metrics in `config.EVAL_GATED_METRICS`, plus hit rate, citation validity and refusal. A plain run scores all four. So switching to (a) is a one-line change to that tuple, and the weekly job adds a second run without `--gate` that scores everything. **Derived.** |
 | Gate form (owner, grill Q4) | Per metric. Each gated metric has a fixed allowed drop in `config.EVAL_ALLOWED_DROP`, set at about twice the spread measured over three baseline runs and rounded to a clean number. The reasoning is written next to each value. No averaging across metrics, and no thresholds computed at run time. |
-| Baseline compatibility | `baseline.json` records `judge_model`, `ragas_version`, `golden_sha256` and `mode`. `--gate` refuses to compare (exit 2, one line) when any of them differs from the run, so a changed judge or golden set forces a re-baseline (PRD: "never change the judge … without re-baselining"). **Derived.** |
+| Baseline compatibility | `baseline.json` records `judge_model`, `judge_effort`, `relevancy_strictness`, `embedding_model`, `ragas_version`, `golden_sha256` and `mode`. `--gate` refuses to compare (exit 2, one line) when any of them differs from the run, so a changed judge or golden set forces a re-baseline (PRD: "never change the judge … without re-baselining"). **Derived.** |
 | Run failures | A judge or `ask()` error on any question writes the results so far, then exits non-zero. A partial run never passes the gate. **Derived.** |
 | CI access (owner, grill Q2) | Live run: `ANTHROPIC_API_KEY`, `VOYAGE_API_KEY` and `DATABASE_URL` as GitHub Actions secrets against the live Supabase project. GitHub passes no secrets to runs from forks; the owner is the only contributor. |
 | Paused database (owner, grill Q2) | The first database error at connect time exits with one line: `database unreachable — a free Supabase project pauses after a week idle; resume it, then re-run`. Never a silent skip. |
@@ -113,6 +113,15 @@ def write_baseline(results: list[dict]) -> dict: ...  # mean and spread per metr
 - `--grading-sheet` refuses a path outside `evals/results/` and an existing file, before any call. Answers and cited pages are in indented blocks, and judge scores are left out.
 - A judge error prints the question id and the exception type, never its message.
 
+**As built (T7, 2026-12-28):**
+- `config.EVAL_ALLOWED_DROP` is empty until T9, and `--gate` exits 2 while a gated metric has no entry.
+- `--gate` checks `baseline.json` before the first call: missing, measured differently, or without a finite score for a gated metric exits 2.
+- A drop of exactly the allowed amount passes (1e-9 tolerance for floating point). A gated score that's missing fails.
+- `--write-baseline` needs three complete results files from different runs that match in mode, judge model, Ragas version and golden hash, with every metric scored. It overwrites `baseline.json`.
+- The compatibility check also covers `judge_effort`, `relevancy_strictness` and `embedding_model`, and results files and `baseline.json` record them. Changing any of them means re-baselining.
+- A refused answerable question has no faithfulness score, so it can fail the fewer-questions check; the failure line then gives the number of refusals. The rule itself is unchanged, to be revisited at T9 with real runs.
+- A judge error now also prints the type of the underlying error (`raise ... from`), so a bad request or an outage can be told from an unreadable reply.
+
 It prints no chunk text and no model text. One exception (owner, 2026-12-18, at plan approval): `--grading-sheet PATH` writes a local markdown file for hand-grading with each question, its reference, Citewise's answer (escaped as `scripts/ask.py` does) and the cited page labels. It's written only when asked, under the git-ignored `evals/results/`, and CI never passes it. Errors are one line with secrets redacted, reusing `scripts.smoke_test.redact` and `database_secrets` as `hit_rate.py` does.
 
 `hit_rate.py` stays as it is: it's the cheap retrieval-only check, and `run_evals.py` imports `is_hit` from it.
@@ -131,6 +140,7 @@ It prints no chunk text and no model text. One exception (owner, 2026-12-18, at 
 
 ```json
 {"created": "2026-12-…", "mode": "hybrid", "judge_model": "claude-sonnet-5-5", "ragas_version": "0.4.4",
+ "judge_effort": "low", "relevancy_strictness": 3, "embedding_model": "voyage-4",
  "golden_sha256": "…", "n_answerable": 20, "n_unanswerable": 4,
  "metrics": {"faithfulness": {"runs": [0.0, 0.0, 0.0], "mean": 0.0, "spread": 0.0, "n": 20}, "...": {}}}
 ```

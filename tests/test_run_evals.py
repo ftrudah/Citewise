@@ -244,6 +244,7 @@ def results_dir(tmp_path, monkeypatch):
     directory = tmp_path / "evals" / "results"
     monkeypatch.setattr(run_evals, "GOLDEN_PATH", write(tmp_path, GOOD))
     monkeypatch.setattr(run_evals, "RESULTS_DIR", directory)
+    monkeypatch.setattr(run_evals, "BASELINE_PATH", tmp_path / "evals" / "baseline.json")
     return directory
 
 
@@ -267,10 +268,10 @@ def saved(directory):
     return path, json.loads(path.read_text(encoding="utf-8"))
 
 
-def failed_run(capsys, argv=(), **kwargs):
+def failed_run(capsys, argv=(), code=1, **kwargs):
     with pytest.raises(SystemExit) as exit:
         run_evals.main(list(argv), **{"ask": fake_ask(), "metrics": fake_metrics(), **kwargs})
-    assert exit.value.code == 1
+    assert exit.value.code == code
     return capsys.readouterr()
 
 
@@ -300,6 +301,7 @@ def test_a_run_prints_one_table_and_saves_one_results_file(results_dir, capsys):
         f"Results: {path}\n"
     )
     assert set(saved_run) == {"created", "mode", "judge_model", "ragas_version", "golden_sha256",
+                              "judge_effort", "relevancy_strictness", "embedding_model",
                               "partial", "n_questions", "rows", "summary", "judge_usage"}
     assert (saved_run["mode"], saved_run["partial"], saved_run["n_questions"]) == ("hybrid", False, 3)
     assert (saved_run["judge_model"], saved_run["ragas_version"]) == (config.JUDGE_MODEL, config.RAGAS_VERSION)
@@ -494,3 +496,257 @@ def test_results_are_git_ignored(name):
     command = ["git", "check-ignore", "--quiet", f"evals/results/{name}"]
 
     assert subprocess.run(command, cwd=config.PROJECT_ROOT).returncode == 0
+
+
+# --- the gate and the baseline (T7) ---
+
+RAGAS = config.EVAL_GATED_METRICS
+GATED = (*RAGAS, "hit_rate", "citation_validity")
+
+
+@pytest.fixture
+def drops(monkeypatch):
+    values = dict.fromkeys(GATED, 0.05)
+    monkeypatch.setattr(config, "EVAL_ALLOWED_DROP", values)
+    return values
+
+
+def summary(refusal=1.0, **changes):
+    metrics = {name: {"mean": 0.9, "n": 20} for name in GATED}
+    metrics.update(changes)
+    return {"metrics": metrics, "refusal_rate": {"mean": refusal, "n": 4}, "wrong_refusals": 0}
+
+
+BASE = {"metrics": {name: {"mean": 0.9, "n": 20} for name in GATED}}
+
+
+@pytest.mark.parametrize("name", GATED)
+def test_the_gate_passes_at_exactly_the_allowed_drop_and_fails_just_past_it(drops, name):
+    # 0.9 - 0.85 is 0.05000000000000004 in floating point: still "exactly the allowed drop".
+    assert run_evals.gate(summary(**{name: {"mean": 0.85, "n": 20}}), BASE) == []
+    assert run_evals.gate(summary(**{name: {"mean": 0.849, "n": 20}}), BASE) == [
+        f"{name} fell from 0.900 to 0.849 (allowed drop 0.05)"]
+
+
+def test_an_answered_unanswerable_question_fails_the_gate(drops):
+    assert run_evals.gate(summary(refusal=0.75), BASE) == ["an unanswerable question was answered"]
+
+
+@pytest.mark.parametrize("name", RAGAS)
+def test_a_gated_metric_that_scored_fewer_questions_fails(drops, name):
+    assert run_evals.gate(summary(**{name: {"mean": 1.0, "n": 19}}), BASE) == [
+        f"{name} scored 19 questions; the baseline scored at least 20"]
+
+
+def test_a_lower_faithfulness_count_says_how_many_questions_were_refused(drops):
+    # A refused answer has no faithfulness score, so without this the line blames the judge.
+    run = {**summary(faithfulness={"mean": 0.9, "n": 19}, context_recall={"mean": 0.9, "n": 19}),
+           "wrong_refusals": 1}
+
+    assert run_evals.gate(run, BASE) == [
+        "faithfulness scored 19 questions; the baseline scored at least 20 (answerable questions refused: 1)",
+        "context_recall scored 19 questions; the baseline scored at least 20"]  # refusals don't lower this one
+
+
+def test_fewer_citations_than_the_baseline_passes(drops):
+    assert run_evals.gate(summary(citation_validity={"mean": 0.9, "n": 3}), BASE) == []
+
+
+@pytest.mark.parametrize("name", GATED)
+def test_a_metric_that_scored_nothing_fails(drops, name):
+    assert run_evals.gate(summary(**{name: {"mean": None, "n": 0}}), BASE) == [f"{name} was not scored"]
+
+
+SETTINGS = ("judge_effort", "relevancy_strictness", "embedding_model")
+
+
+def settings():
+    return {"judge_effort": config.JUDGE_EFFORT, "relevancy_strictness": config.RELEVANCY_STRICTNESS,
+            "embedding_model": config.EMBEDDING_MODEL}
+
+
+def results(created, faithfulness, n=2, **changes):
+    metrics = {name: {"mean": 0.5, "n": 2} for name in GATED}
+    metrics["faithfulness"] = {"mean": faithfulness, "n": n}
+    return {"created": created, "mode": "hybrid", "judge_model": config.JUDGE_MODEL,
+            "ragas_version": config.RAGAS_VERSION, "golden_sha256": "abc", **settings(), "partial": False,
+            "rows": [row("q01"), row("q02"), row("u01", type="unanswerable")],
+            "summary": {"metrics": metrics}, **changes}
+
+
+THREE = [results("t1", 0.7), results("t2", 0.9, n=1), results("t3", 0.8)]
+
+
+def test_write_baseline_gives_the_mean_spread_and_lowest_n():
+    baseline = run_evals.write_baseline(THREE)
+
+    assert baseline["metrics"]["faithfulness"] == {
+        "runs": [0.7, 0.9, 0.8], "mean": pytest.approx(0.8), "spread": pytest.approx(0.2), "n": 1}
+    assert set(baseline["metrics"]) == set(GATED)
+    assert {key: baseline[key] for key in ("mode", "judge_model", "ragas_version", "golden_sha256")} == {
+        "mode": "hybrid", "judge_model": config.JUDGE_MODEL, "ragas_version": config.RAGAS_VERSION,
+        "golden_sha256": "abc"}
+    assert {key: baseline[key] for key in SETTINGS} == settings()
+    assert (baseline["n_answerable"], baseline["n_unanswerable"]) == (2, 1)
+
+
+@pytest.mark.parametrize("runs, message", [
+    (THREE[:2], "three different runs"),
+    ([*THREE, results("t4", 0.8)], "three different runs"),
+    ([THREE[0], THREE[0], THREE[2]], "three different runs"),
+    ([*THREE[:2], results("t3", 0.8, partial=True)], "partial"),
+    ([*THREE[:2], results("t3", 0.8, mode="vector")], "differ in mode"),
+    ([*THREE[:2], results("t3", 0.8, judge_model="other")], "differ in judge_model"),
+    ([*THREE[:2], results("t3", 0.8, ragas_version="0.0")], "differ in ragas_version"),
+    ([*THREE[:2], results("t3", 0.8, golden_sha256="def")], "differ in golden_sha256"),
+    *(([*THREE[:2], results("t3", 0.8, **{key: "other"})], f"differ in {key}") for key in SETTINGS),
+    ([*THREE[:2], results("t3", None)], "faithfulness wasn't scored in every run"),
+])
+def test_write_baseline_refuses_runs_it_cannot_average(runs, message):
+    with pytest.raises(ValueError, match=message):
+        run_evals.write_baseline(runs)
+
+
+def save_results(tmp_path, runs):
+    paths = []
+    for number, run in enumerate(runs):
+        paths.append(tmp_path / f"run{number}.json")
+        paths[-1].write_text(json.dumps(run), encoding="utf-8")
+    return [str(path) for path in paths]
+
+
+def test_the_write_baseline_flag_writes_the_file_and_calls_nothing(results_dir, capsys, tmp_path):
+    calls = []
+    run_evals.BASELINE_PATH.parent.mkdir(parents=True)
+
+    run_evals.main(["--write-baseline", *save_results(tmp_path, THREE)], ask=fake_ask(calls=calls), metrics={})
+
+    written = json.loads(run_evals.BASELINE_PATH.read_text(encoding="utf-8"))
+    assert written["metrics"]["faithfulness"]["runs"] == [0.7, 0.9, 0.8]
+    assert capsys.readouterr().out == f"Baseline: {run_evals.BASELINE_PATH}\n"
+    assert calls == [] and not results_dir.exists()
+
+
+def test_a_refused_write_leaves_the_old_baseline_alone(results_dir, capsys, tmp_path):
+    run_evals.BASELINE_PATH.parent.mkdir(parents=True)
+    run_evals.BASELINE_PATH.write_text("old", encoding="utf-8")
+
+    output = failed_run(capsys, ["--write-baseline", *save_results(tmp_path, THREE[:2])])
+
+    assert output.err == "cannot write the baseline (ValueError): needs the results of three different runs\n"
+    assert run_evals.BASELINE_PATH.read_text(encoding="utf-8") == "old"
+
+
+def test_gate_and_write_baseline_cannot_be_combined(results_dir, capsys):
+    failed_run(capsys, ["--gate", "--write-baseline", "a.json"], code=2)
+
+
+def committed_baseline(**changes):
+    """A baseline that matches a fake run on GOOD exactly."""
+    means = {"faithfulness": (0.9, 2), "answer_relevancy": (0.8, 2), "context_precision": (0.7, 2),
+             "context_recall": (0.6, 2), "hit_rate": (0.5, 2), "citation_validity": (0.75, 4)}
+    baseline = {"mode": "hybrid", "judge_model": config.JUDGE_MODEL, "ragas_version": config.RAGAS_VERSION, **settings(),
+                "golden_sha256": hashlib.sha256(run_evals.GOLDEN_PATH.read_bytes()).hexdigest(),
+                "metrics": {name: {"mean": mean, "n": n} for name, (mean, n) in means.items()}, **changes}
+    run_evals.BASELINE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    run_evals.BASELINE_PATH.write_text(json.dumps(baseline), encoding="utf-8")
+
+
+def test_a_matching_run_passes_the_gate(results_dir, drops, capsys):
+    committed_baseline()
+
+    run_evals.main(["--gate"], ask=fake_ask(), metrics=fake_metrics())
+
+    assert capsys.readouterr().out.endswith("Gate: passed\n")
+
+
+def test_a_worse_run_fails_the_gate_with_one_line_per_check(results_dir, drops, capsys):
+    committed_baseline()
+    endings = {"u01": (answered(True), [OTHER])}
+
+    output = failed_run(capsys, ["--gate"], ask=fake_ask(endings), metrics=fake_metrics(context_recall=0.1))
+
+    assert output.err == ("gate failed: context_recall fell from 0.600 to 0.100 (allowed drop 0.05)\n"
+                          "gate failed: an unanswerable question was answered\n")
+    assert saved(results_dir)[1]["partial"] is False
+
+
+def test_the_gate_calls_only_the_gated_metrics(results_dir, drops, monkeypatch):
+    monkeypatch.setattr(config, "EVAL_GATED_METRICS", ("faithfulness",))
+    committed_baseline()
+    metrics = fake_metrics()
+
+    run_evals.main(["--gate"], ask=fake_ask(), metrics=metrics)
+
+    assert [name for name, metric in metrics.items() if metric.calls] == ["faithfulness"]
+
+
+def test_a_run_that_stops_partway_never_passes_the_gate(results_dir, drops, capsys):
+    committed_baseline()
+
+    output = failed_run(capsys, ["--gate"], ask=fake_ask({"q02": RuntimeError("down")}))
+
+    assert output.err == "eval failed at q02 (RuntimeError): down\n"
+    assert "Gate" not in output.out
+
+
+def cannot_compare(capsys, message):
+    calls = []
+    output = failed_run(capsys, ["--gate"], code=2, ask=fake_ask(calls=calls))
+    assert output.err.startswith("cannot compare with baseline.json (") and output.err.count("\n") == 1
+    assert message in output.err
+    assert calls == []  # found before anything is paid for
+
+
+@pytest.mark.parametrize("key", ["mode", "judge_model", "ragas_version", "golden_sha256", *SETTINGS])
+def test_a_baseline_measured_differently_is_refused(results_dir, drops, capsys, key):
+    committed_baseline(**{key: "other"})
+
+    cannot_compare(capsys, f"{key} differs; re-baseline")
+
+
+def test_a_missing_baseline_is_refused(results_dir, drops, capsys):
+    cannot_compare(capsys, "(FileNotFoundError)")
+
+
+def test_a_missing_threshold_is_refused(results_dir, capsys, monkeypatch):
+    monkeypatch.setattr(config, "EVAL_ALLOWED_DROP", {})
+    committed_baseline()
+
+    cannot_compare(capsys, "no allowed drop for faithfulness in config.EVAL_ALLOWED_DROP")
+
+
+@pytest.mark.parametrize("entry", [None, {}, {"mean": None, "n": 2}, {"mean": float("nan"), "n": 2},
+                                   {"mean": 0.9}])
+def test_a_baseline_without_a_usable_score_is_refused(results_dir, drops, capsys, entry):
+    metrics = {name: {"mean": 0.5, "n": 2} for name in GATED}
+    committed_baseline(metrics={**metrics, "hit_rate": entry})
+
+    cannot_compare(capsys, "no usable hit_rate score")
+
+
+def test_three_runs_make_a_baseline_that_the_gate_accepts(results_dir, drops, capsys, tmp_path):
+    paths = []
+    for number in range(3):
+        run_evals.main([], ask=fake_ask(), metrics=fake_metrics())
+        path, run = saved(results_dir)
+        path.unlink()
+        run["created"] = f"t{number}"  # three fake runs inside one second would share a time
+        paths.append(tmp_path / f"run{number}.json")
+        paths[-1].write_text(json.dumps(run), encoding="utf-8")
+
+    run_evals.main(["--write-baseline", *map(str, paths)], metrics={})
+    run_evals.main(["--gate"], ask=fake_ask(), metrics=fake_metrics())
+
+    assert capsys.readouterr().out.endswith("Gate: passed\n")
+
+
+def test_a_judge_error_names_the_underlying_error_type_only(results_dir, capsys):
+    class BrokenMetric(FakeMetric):
+        async def ascore(self, **kwargs):
+            raise RuntimeError("SECRET raw judge reply") from ConnectionError("SECRET cause")
+
+    output = failed_run(capsys, metrics={"context_recall": BrokenMetric(0)})
+
+    assert output.err == ("judge failed at q01 (RuntimeError, ConnectionError); "
+                          "its message can hold the judge's reply, so it isn't shown\n")
