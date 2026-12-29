@@ -29,6 +29,13 @@ GENERATION_EFFORT = "low"  # copy-and-cite task; Haiku 5.5's default is "medium"
 GENERATION_MAX_TOKENS = 4096  # thinking counts toward this; hitting it raises AnswerError
 MIN_QUOTE_WORDS = 4  # shorter quotes match almost any chunk and prove nothing
 
+# Evals (evals/judge.py, evals/run_evals.py)
+RAGAS_VERSION = "0.4.4"  # recorded in baseline.json; a change means re-baselining
+JUDGE_EFFORT = "low"  # with thinking off (between_tools); Sonnet 5.5 rejects sampling parameters
+JUDGE_MAX_TOKENS = 4096  # Ragas defaults to 1024; Sonnet 5.5 output can run longer
+RELEVANCY_STRICTNESS = 3  # Ragas default: questions generated per answer
+EVAL_GATED_METRICS = ("faithfulness", "answer_relevancy", "context_precision", "context_recall")
+
 # PDF extraction. A crafted font program of a few hundred bytes can cost ~1.3 s and ~160 MB to
 # parse, so repairing broken character maps parses at most this many fonts per PDF
 # (docs/decisions/002-fonttools-for-broken-character-maps.md).
