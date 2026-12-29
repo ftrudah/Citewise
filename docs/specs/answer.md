@@ -183,7 +183,7 @@ Versions: `anthropic` 2.8.0 (`requirements.txt`). Pages fetched 2026-12-16.
 
 ```bash
 pytest tests/test_answer.py tests/test_pipeline.py tests/test_extract.py   # unit, no network
-python scripts/ask.py "<question>" [--mode hybrid]                          # live: Voyage + DB + Claude
+python scripts/ask.py "<question>" [--mode vector]                          # live: Voyage + DB + Claude
 ```
 
 ## Testing strategy (TDD: tests first)

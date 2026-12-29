@@ -90,7 +90,7 @@ def build_metrics(client=None, usage: Counter | None = None) -> dict[str, BaseMe
 ### `evals/run_evals.py` (new)
 
 ```bash
-python evals/run_evals.py [--mode vector|vector|keyword] [--gate] [--write-baseline RESULTS ...]
+python evals/run_evals.py [--mode vector|keyword|hybrid] [--gate] [--write-baseline RESULTS ...]
 ```
 
 ```python
