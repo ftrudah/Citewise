@@ -2,6 +2,7 @@ import asyncio
 import copy
 import hashlib
 import json
+import subprocess
 from collections import Counter
 from types import SimpleNamespace
 from uuid import UUID
@@ -358,6 +359,14 @@ def test_an_unreachable_database_at_the_first_ask_says_so(results_dir, capsys):
     )
 
 
+def test_a_run_with_no_answers_leaves_no_grading_sheet(results_dir, capsys):
+    sheet = results_dir / "grading.md"
+
+    failed_run(capsys, ["--grading-sheet", str(sheet)], ask=fake_ask({"q01": RuntimeError("down")}))
+
+    assert not sheet.exists()
+
+
 def test_a_later_error_keeps_finished_rows_and_redacts_secrets(results_dir, capsys, monkeypatch):
     monkeypatch.setattr(config, "VOYAGE_API_KEY", "pa-PLANTED-KEY")
     error = psycopg.OperationalError("lost\nconnection \x1b[31m pa-PLANTED-KEY")
@@ -480,7 +489,8 @@ def test_a_lone_surrogate_from_the_model_does_not_lose_the_grading_sheet(results
     assert "Bad ? character." in sheet.read_text(encoding="utf-8")
 
 
-def test_results_are_git_ignored():
-    ignored = (config.PROJECT_ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+@pytest.mark.parametrize("name", ["20260101T000000Z-hybrid.json", "grading.md"])
+def test_results_are_git_ignored(name):
+    command = ["git", "check-ignore", "--quiet", f"evals/results/{name}"]
 
-    assert "evals/results/" in ignored
+    assert subprocess.run(command, cwd=config.PROJECT_ROOT).returncode == 0

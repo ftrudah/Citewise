@@ -206,7 +206,7 @@ def _save_and_report(mode, golden_sha256, n_questions, rows, answers, usage, she
         "golden_sha256": golden_sha256, "partial": partial, "n_questions": n_questions,
         "rows": rows, "summary": summary, "judge_usage": spent,
     }, indent=2) + "\n", encoding="utf-8")
-    if sheet:
+    if sheet and answers:
         sheet.parent.mkdir(parents=True, exist_ok=True)
         # errors="replace": model output can hold a lone surrogate, which UTF-8 can't encode.
         with sheet.open("x", encoding="utf-8", errors="replace") as file:
