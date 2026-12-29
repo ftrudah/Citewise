@@ -40,7 +40,7 @@ def test_verified_answer_prints_statements_and_citations(monkeypatch, capsys):
                                      [citation("A time of 12 seconds or greater")])], None)
     code, out, _ = run(monkeypatch, capsys, answer)
     assert code == 0
-    assert run.mode == "hybrid"
+    assert run.mode == "vector"
     assert out == (
         "1. A time of 12 seconds or more signals risk.\n"
         f'   [verified] {FILE} p.42: "A time of 12 seconds or greater"\n'

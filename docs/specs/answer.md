@@ -183,7 +183,7 @@ Versions: `anthropic` 2.8.0 (`requirements.txt`). Pages fetched 2026-12-16.
 
 ```bash
 pytest tests/test_answer.py tests/test_pipeline.py tests/test_extract.py   # unit, no network
-python scripts/ask.py "<question>" [--mode hybrid]                          # live: Voyage + DB + Claude
+python scripts/ask.py "<question>" [--mode vector]                          # live: Voyage + DB + Claude
 ```
 
 ## Testing strategy (TDD: tests first)
@@ -256,4 +256,4 @@ python scripts/ask.py "<question>" [--mode hybrid]                          # li
 
 ## Open questions
 
-- Resolved 2026-12-17 (owner): `ask.py`'s default `--mode` is `hybrid`; the derived rows were approved with the spec.
+- Resolved 2026-12-17 (owner): `ask.py`'s default `--mode` is `hybrid`; the derived rows were approved with the spec. Changed to `vector` 2026-12-29 (ADR-005).
