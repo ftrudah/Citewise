@@ -60,6 +60,8 @@ RAGAS_VERSION = "0.4.4"          # recorded in baseline.json; a change means re-
 JUDGE_EFFORT = "low"             # with thinking off (between_tools); sampling params are rejected
 JUDGE_MAX_TOKENS = 4096          # Ragas defaults to 1024; Sonnet 5.5 output can run longer
 RELEVANCY_STRICTNESS = 3         # Ragas default: questions generated per answer
+JUDGE_USD_PER_MTOK_INPUT = 2.00  # list price, for the cost a run prints
+JUDGE_USD_PER_MTOK_OUTPUT = 10.00
 EVAL_GATED_METRICS = ("faithfulness", "answer_relevancy", "context_precision", "context_recall")  # option (b); (a) keeps the first two
 EVAL_ALLOWED_DROP = {...}        # filled from the 3-run noise; one reasoning comment per value
 ```
@@ -76,9 +78,11 @@ class VoyageEmbeddings(BaseRagasEmbedding):
     def embed_text(self, text: str, **kwargs) -> list[float]: ...
     async def aembed_text(self, text: str, **kwargs) -> list[float]: ...   # runs embed_query in a thread
 
-def build_metrics(client=None) -> dict[str, BaseMetric]:
+def build_metrics(client=None, usage: Counter | None = None) -> dict[str, BaseMetric]:
     """faithfulness, answer_relevancy, context_precision, context_recall, sharing one judge LLM."""
 ```
+
+- With `usage`, `client.messages.create` is wrapped before `llm_factory`, and each reply adds `requests`, `input_tokens` and `output_tokens`. Parse retries are counted. The SDK's own HTTP retries and calls that return no reply aren't (T6).
 
 - `llm_factory(config.JUDGE_MODEL, provider="anthropic", client=client or anthropic.AsyncAnthropic(), max_tokens=config.JUDGE_MAX_TOKENS, ...)`. With `provider="anthropic"`, Ragas sends `temperature` and `top_p` only if the caller passes them, and uses instructor's JSON mode, because "instructor's default Anthropic mode forces a tool call, which current Claude models reject" (`ragas/llms/base.py`, 0.4.4).
 - `thinking` and `output_config` reach the Messages request through Ragas and instructor, with no sampling parameters. `tests/test_judge.py` checks the request body the real SDK builds over a fake transport (2026-12-20). The live API accepts it and Sonnet's replies parse (T4, 2026-12-20).
@@ -102,6 +106,12 @@ def write_baseline(results: list[dict]) -> dict: ...  # mean and spread per metr
 4. Print the summary, then write the results JSON.
 5. `--gate`: score only the Ragas metrics in `config.EVAL_GATED_METRICS`, load `baseline.json`, check compatibility, then check each metric in `config.EVAL_GATED_METRICS`, hit rate, citation validity and the refusal rate. A gated Ragas metric also fails when it scored fewer questions than the lowest `n` of the three baseline runs, so a judge that stops scoring can't pass on what's left. Citation validity is exempt: its `n` counts citations, which vary. Print one line per failure and exit 1 on any failure.
 6. `--write-baseline a.json b.json c.json`: combine three results files into `baseline.json`. The three runs come from running the command three times, so each run's cost stays visible.
+
+**As built (T6, 2026-12-28):**
+- The results file holds `created`, `mode`, `judge_model`, `ragas_version`, `golden_sha256`, `partial`, `n_questions`, `rows`, `summary` and `judge_usage` (`requests`, `input_tokens`, `output_tokens`, `cost_usd`).
+- Any failure after setup, Ctrl-C included, writes the finished rows with `partial: true` and prints the usage but no summary table. `--write-baseline` and `--gate` (T7) must reject a partial file.
+- `--grading-sheet` refuses a path outside `evals/results/` and an existing file, before any call. Answers and cited pages are in indented blocks, and judge scores are left out.
+- A judge error prints the question id and the exception type, never its message.
 
 It prints no chunk text and no model text. One exception (owner, 2026-12-18, at plan approval): `--grading-sheet PATH` writes a local markdown file for hand-grading with each question, its reference, Citewise's answer (escaped as `scripts/ask.py` does) and the cited page labels. It's written only when asked, under the git-ignored `evals/results/`, and CI never passes it. Errors are one line with secrets redacted, reusing `scripts.smoke_test.redact` and `database_secrets` as `hit_rate.py` does.
 

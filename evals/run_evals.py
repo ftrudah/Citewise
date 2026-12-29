@@ -1,21 +1,39 @@
 """Score Citewise on the golden set: four Ragas metrics, hit rate at 5, citation validity, refusals.
 
-Spec: docs/specs/evals.md. Provides load_golden, score_question and summarize; the command line
-arrives in T6 and T7.
+Run from the repo root (needs requirements-evals.txt):
+    python evals/run_evals.py [--mode hybrid|vector|keyword] [--grading-sheet PATH]
+
+Asks every golden question, prints one table and writes evals/results/<UTC time>-<mode>.json, which
+holds no chunk or answer text. It calls Voyage, the database, Claude and the judge.
+Spec: docs/specs/evals.md.
 """
 
+import argparse
+import asyncio
+import hashlib
 import json
 import math
 import sys
+from collections import Counter
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import get_args
+
+import psycopg
 
 # Running `python evals/run_evals.py` puts evals/ on sys.path, not the repo root.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from citewise.pipeline import Result  # noqa: E402
+from citewise import config  # noqa: E402
+from citewise.pipeline import Result, ask as pipeline_ask  # noqa: E402
+from citewise.retrieve import Mode  # noqa: E402
 from evals.hit_rate import _labels, is_hit  # noqa: E402
+from scripts.ask import _shown  # noqa: E402
+from scripts.smoke_test import database_secrets, redact  # noqa: E402
 
 GOLDEN_PATH = Path(__file__).resolve().parent / "golden.json"
+RESULTS_DIR = Path(__file__).resolve().parent / "results"
+UNREACHABLE = "database unreachable — a free Supabase project pauses after a week idle; resume it, then re-run"
 TYPES = ("paraphrased", "keyword-heavy", "unanswerable")
 METRIC_INPUTS = {  # what each Ragas metric's ascore takes
     "faithfulness": ("user_input", "response", "retrieved_contexts"),
@@ -113,3 +131,132 @@ def summarize(rows: list[dict]) -> dict:
         "refusal_rate": _mean(r["refused"] for r in rows if r["type"] == "unanswerable"),
         "wrong_refusals": sum(r["refused"] for r in answerable),
     }
+
+
+def _error_line(error: Exception) -> str:
+    secrets = [config.VOYAGE_API_KEY, config.ANTHROPIC_API_KEY, *database_secrets(config.DATABASE_URL)]
+    return f"({type(error).__name__}): {_shown(redact(str(error), secrets))}"
+
+
+async def _run(questions, filename, mode, ask, metrics, rows: list, answers: list) -> str | None:
+    """Fill rows and answers in question order. Returns the one-line error that stopped the run."""
+    for entry in questions:
+        try:
+            result = ask(entry["question"], config.DEV_OWNER_ID, mode)
+        except Exception as error:
+            if not rows and isinstance(error, psycopg.OperationalError):
+                return UNREACHABLE
+            return f"eval failed at {entry['id']} {_error_line(error)}"
+        try:
+            rows.append(await score_question(entry, result, metrics, filename))
+        except Exception as error:  # the judge's exceptions quote its raw reply
+            return (f"judge failed at {entry['id']} ({type(error).__name__}); "
+                    "its message can hold the judge's reply, so it isn't shown")
+        answers.append((entry, result))
+    return None
+
+
+def _table(summary: dict, answerable: int) -> str:
+    lines = [f"{'metric':<20}{'mean':<8}n"]
+    for name, value in [*summary["metrics"].items(), ("refusal_rate", summary["refusal_rate"])]:
+        mean = "-" if value["mean"] is None else f"{value['mean']:.2f}"
+        lines.append(f"{name:<20}{mean:<8}{value['n']}")
+    lines.append(f"{'wrong_refusals':<20}{summary['wrong_refusals']:>4}    {answerable}")
+    return "\n".join(lines)
+
+
+def _grading_sheet(mode: str, answers: list) -> str:
+    """For hand-grading. Model and PDF text go in indented blocks, so a preview renders none of it."""
+    blocks = [f"# Grading sheet ({mode})"]
+    for entry, result in answers:
+        cited = [
+            ("unknown source" if c.filename is None else f"{_shown(c.filename)} p.{_shown(c.page_label)}")
+            + ("" if c.verified else " (not verified)")
+            for s in result.answer.statements for c in s.citations
+        ]
+        blocks += [
+            f"## {entry['id']}",
+            f"Question: {entry['question']}",
+            f"Reference: {entry.get('reference', '(unanswerable)')}",
+            "Answer:",
+            f"    {_shown(result.answer.text)}",
+            "Cited pages:",
+            "\n".join(f"    {line}" for line in cited or ["none"]),
+        ]
+    return "\n\n".join(blocks) + "\n"
+
+
+def _judge_usage(usage: Counter) -> dict:
+    spent = {key: usage[key] for key in ("requests", "input_tokens", "output_tokens")}
+    spent["cost_usd"] = (spent["input_tokens"] * config.JUDGE_USD_PER_MTOK_INPUT
+                         + spent["output_tokens"] * config.JUDGE_USD_PER_MTOK_OUTPUT) / 1_000_000
+    return spent
+
+
+def _save_and_report(mode, golden_sha256, n_questions, rows, answers, usage, sheet) -> None:
+    """Write the results JSON (and the grading sheet), then print. Fewer rows than questions means partial."""
+    now = datetime.now(UTC)
+    partial = len(rows) < n_questions
+    summary = summarize(rows)
+    spent = _judge_usage(usage)
+    path = RESULTS_DIR / f"{now:%Y%m%dT%H%M%SZ}-{mode}.json"
+    path.write_text(json.dumps({
+        "created": now.isoformat(timespec="seconds"), "mode": mode,
+        "judge_model": config.JUDGE_MODEL, "ragas_version": config.RAGAS_VERSION,
+        "golden_sha256": golden_sha256, "partial": partial, "n_questions": n_questions,
+        "rows": rows, "summary": summary, "judge_usage": spent,
+    }, indent=2) + "\n", encoding="utf-8")
+    if sheet:
+        sheet.parent.mkdir(parents=True, exist_ok=True)
+        # errors="replace": model output can hold a lone surrogate, which UTF-8 can't encode.
+        with sheet.open("x", encoding="utf-8", errors="replace") as file:
+            file.write(_grading_sheet(mode, answers))
+    if not partial:  # means over part of the set would mislead
+        answerable = sum(r["type"] != "unanswerable" for r in rows)
+        print(f"Mode {mode}: {len(rows)} of {n_questions} questions\n")
+        print(_table(summary, answerable) + "\n")
+    print(f"Judge: {spent['requests']} requests, {spent['input_tokens']} input + "
+          f"{spent['output_tokens']} output tokens, ${spent['cost_usd']:.4f}")
+    note = f" (partial, {len(rows)} of {n_questions} questions)" if partial else ""
+    print(f"Results{note}: {path}")
+
+
+def main(argv: list[str] | None = None, *, ask=pipeline_ask, metrics: dict | None = None,
+         usage: Counter | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Score Citewise on the golden set.")
+    parser.add_argument("--mode", choices=get_args(Mode), default="hybrid")
+    parser.add_argument("--grading-sheet", type=Path, metavar="PATH",
+                        help="also write questions and answers for hand-grading, under evals/results/")
+    args = parser.parse_args(argv)
+
+    # Checked before any paid call: resolve() follows ".." and symlinks.
+    sheet = args.grading_sheet.resolve() if args.grading_sheet else None
+    if sheet and RESULTS_DIR.resolve() not in sheet.parents:
+        parser.exit(1, "cannot write the grading sheet: the path must be a file under evals/results/\n")
+    if sheet and sheet.exists():  # it may hold the owner's grades
+        parser.exit(1, "cannot write the grading sheet: that file already exists\n")
+
+    usage = Counter() if usage is None else usage
+    try:
+        golden = load_golden(GOLDEN_PATH)
+        golden_sha256 = hashlib.sha256(GOLDEN_PATH.read_bytes()).hexdigest()
+        if metrics is None:
+            from evals import judge  # here, so the unit tests never need Ragas
+
+            metrics = judge.build_metrics(usage=usage)
+        RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    except Exception as error:
+        parser.exit(1, f"cannot start {_error_line(error)}\n")
+
+    questions, rows, answers = golden["questions"], [], []
+    try:
+        failure = asyncio.run(
+            _run(questions, golden["source"]["filename"], args.mode, ask, metrics, rows, answers))
+    finally:  # also on Ctrl-C: these rows are already paid for
+        _save_and_report(args.mode, golden_sha256, len(questions), rows, answers, usage, sheet)
+    if failure:
+        parser.exit(1, failure + "\n")
+
+
+if __name__ == "__main__":
+    main()

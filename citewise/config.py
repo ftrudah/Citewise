@@ -34,6 +34,8 @@ RAGAS_VERSION = "0.4.4"  # recorded in baseline.json; a change means re-baselini
 JUDGE_EFFORT = "low"  # with thinking off (between_tools); Sonnet 5.5 rejects sampling parameters
 JUDGE_MAX_TOKENS = 4096  # Ragas defaults to 1024; Sonnet 5.5 output can run longer
 RELEVANCY_STRICTNESS = 3  # Ragas default: questions generated per answer
+JUDGE_USD_PER_MTOK_INPUT = 2.00  # Sonnet 5.5 list price (2026-12-18), for the cost a run prints
+JUDGE_USD_PER_MTOK_OUTPUT = 10.00
 EVAL_GATED_METRICS = ("faithfulness", "answer_relevancy", "context_precision", "context_recall")
 
 # PDF extraction. A crafted font program of a few hundred bytes can cost ~1.3 s and ~160 MB to

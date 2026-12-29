@@ -5,6 +5,7 @@ Spec: docs/specs/evals.md. Needs requirements-evals.txt.
 
 import asyncio
 import os
+from collections import Counter
 from collections.abc import Callable
 
 os.environ["RAGAS_DO_NOT_TRACK"] = "true"  # Ragas posts usage data otherwise; set before importing it
@@ -38,12 +39,29 @@ def _client() -> anthropic.AsyncAnthropic:
     return anthropic.AsyncAnthropic(api_key=config.ANTHROPIC_API_KEY)
 
 
-def build_metrics(client: anthropic.AsyncAnthropic | None = None) -> dict[str, BaseMetric]:
+def _count_usage(client: anthropic.AsyncAnthropic, usage: Counter) -> None:
+    """Add up every reply's tokens. instructor calls create again for each retry, so retries count."""
+    create = client.messages.create
+
+    async def counted(*args, **kwargs):
+        response = await create(*args, **kwargs)
+        usage.update(requests=1, input_tokens=response.usage.input_tokens, output_tokens=response.usage.output_tokens)
+        return response
+
+    client.messages.create = counted
+
+
+def build_metrics(
+    client: anthropic.AsyncAnthropic | None = None, usage: Counter | None = None
+) -> dict[str, BaseMetric]:
     """The four Ragas metrics by name, sharing one judge. Makes no API call."""
+    client = client or _client()
+    if usage is not None:
+        _count_usage(client, usage)  # before llm_factory: instructor keeps the create it finds
     llm = llm_factory(
         config.JUDGE_MODEL,
         provider="anthropic",
-        client=client or _client(),
+        client=client,
         max_tokens=config.JUDGE_MAX_TOKENS,
         thinking={"type": "between_tools"},  # how Sonnet 5.5 turns thinking off
         output_config={"effort": config.JUDGE_EFFORT},
