@@ -4,6 +4,7 @@ Spec: docs/specs/evals.md. Needs requirements-evals.txt.
 """
 
 import asyncio
+import logging
 import os
 from collections import Counter
 from collections.abc import Callable
@@ -17,6 +18,9 @@ from ragas.metrics.collections import AnswerRelevancy, BaseMetric, ContextPrecis
 
 from citewise import config
 from citewise.embeddings import embed_query
+
+# instructor logs its own line when a reply never parses; run_evals prints the one line we want.
+logging.getLogger("instructor.v2.retry").setLevel(logging.CRITICAL)
 
 
 class VoyageEmbeddings(BaseRagasEmbedding):
