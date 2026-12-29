@@ -1,7 +1,7 @@
 """Score Citewise on the golden set: four Ragas metrics, hit rate at 5, citation validity, refusals.
 
 Run from the repo root (needs requirements-evals.txt):
-    python evals/run_evals.py [--mode hybrid|vector|keyword] [--gate] [--grading-sheet PATH]
+    python evals/run_evals.py [--mode vector|keyword|hybrid] [--gate] [--grading-sheet PATH]
     python evals/run_evals.py --write-baseline RESULTS RESULTS RESULTS
 
 Asks every golden question, prints one table and writes evals/results/<UTC time>-<mode>.json, which

@@ -65,7 +65,7 @@ These use T4's measurement (2026-12-20): $1.12–1.44 a run, rounded up. If a fu
 | instructor drops `thinking` / `output_config`, or can't parse Sonnet 5.5's response | High | T4 checks the request actually sent (SDK debug logging, no secrets) and the parsed result. Fallback (thinking on, higher `JUDGE_MAX_TOKENS`) is "Ask first". |
 | Real cost per run is well above the estimate | Med | T4 measures `usage`; the stop-and-ask line above. |
 | The judge disagrees with the owner's grades on a metric | Med | T8 finds it before the baseline; the metric is changed or left out of `EVAL_GATED_METRICS` with the owner. |
-| Hybrid retrieves worse than vector (17/20 against 20/20 on 2026-12-20), so the baseline and CI would lock in the weaker mode | High | T7b, added 2026-12-20 (owner): find the cause and choose the mode before the paid runs. |
+| Hybrid retrieves worse than vector (17/20 against 20/20 on 2026-12-20), so the baseline and CI would lock in the weaker mode | High | T7b, added 2026-12-20 (owner): find the cause and choose the mode before the paid runs. Resolved 2026-12-29: vector by default (ADR-005). |
 | A reference answer is wrong, so precision and recall are wrong | Med | The owner checks every reference against the PDF page in T2. |
 | The free-plan project is paused at a live task | Low | `scripts/smoke_test.py` first; the owner unpauses. |
 
