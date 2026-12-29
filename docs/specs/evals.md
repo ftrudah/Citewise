@@ -14,7 +14,7 @@ This covers PRD user story 5 ("a pull request that lowers answer quality past a 
 1. `python evals/run_evals.py --mode hybrid` calls `pipeline.ask()` once for every golden question, scores every metric below, prints one summary table, and writes one results JSON under `evals/results/`.
 2. Answerable questions get faithfulness, answer relevancy, context precision, context recall, hit rate at 5 and citation validity. Unanswerable questions get only "refused", and stay out of every other average.
 3. `evals/golden.json` holds at least 20 questions: at least 3 unanswerable, every entry with a `type`, and every answerable entry with a `reference` answer, all reviewed by the owner.
-4. `evals/baseline.json` is committed. It holds three runs' scores, their mean and spread per metric, and what they were measured with (judge model, Ragas version, golden-set hash, mode).
+4. `evals/baseline.json` is committed. It holds three runs' scores, their mean and spread per metric, and what they were measured with (see "Baseline compatibility" under Decisions).
 5. `python evals/run_evals.py --mode hybrid --gate` exits non-zero when the mean of a gated Ragas metric, hit rate or citation validity drops below its baseline by more than its threshold in `config.py`, when a gated Ragas metric scored fewer questions than in any baseline run, when any unanswerable question is answered, or when the run can't be compared with the baseline.
 6. `.github/workflows/evals.yml` runs the gate on pull requests that touch the code or the eval files, and on a weekly schedule. A paused database fails the job with a one-line message saying so.
 7. The judge is checked against the owner's hand grades of 15–20 answers before the baseline is committed, and the agreement is written down.
@@ -117,8 +117,8 @@ def write_baseline(results: list[dict]) -> dict: ...  # mean and spread per metr
 - `config.EVAL_ALLOWED_DROP` is empty until T9, and `--gate` exits 2 while a gated metric has no entry.
 - `--gate` checks `baseline.json` before the first call: missing, measured differently, or without a finite score for a gated metric exits 2.
 - A drop of exactly the allowed amount passes (1e-9 tolerance for floating point). A gated score that's missing fails.
-- `--write-baseline` needs three complete results files from different runs that match in mode, judge model, Ragas version and golden hash, with every metric scored. It overwrites `baseline.json`.
-- The compatibility check also covers `judge_effort`, `relevancy_strictness` and `embedding_model`, and results files and `baseline.json` record them. Changing any of them means re-baselining.
+- `--write-baseline` needs three complete results files from different runs that agree on every field under "Baseline compatibility", with every metric scored. It overwrites `baseline.json`.
+- Results files record those fields too, now including `judge_effort`, `relevancy_strictness` and `embedding_model`.
 - A refused answerable question has no faithfulness score, so it can fail the fewer-questions check; the failure line then gives the number of refusals. The rule itself is unchanged, to be revisited at T9 with real runs.
 - A judge error now also prints the type of the underlying error (`raise ... from`), so a bad request or an outage can be told from an unreadable reply.
 
