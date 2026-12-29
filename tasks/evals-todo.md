@@ -64,27 +64,28 @@ One task per "go". Live tasks state their cost and wait for the owner before any
 - [ ] `pytest` passes with no network; the harness runs end to end on fakes.
 - [ ] The owner says go for the paid runs.
 
-- [ ] **T7b: decide the retrieval mode before the baseline (Claude measures, owner decides; under $0.01)** (added 2026-12-20)
+- [x] **T7b: decide the retrieval mode before the baseline (Claude measures, owner decides; under $0.01)** (added 2026-12-20)
   - Why: hybrid scored 17/20 and vector 20/20 at 5 on the 24-question set. ADR-003 left "whether hybrid earns its place" to this set, and T8 onward pays for runs in one mode.
   - Find the cause: for q08, q15 and q18, the rank of the chunk holding the quote in the vector leg, the keyword leg and the merged list.
   - Compare with `hit_rate.py`: hybrid as it is, hybrid with the keyword leg weighted lower in RRF, and vector alone.
   - The owner picks one: weight the keyword leg lower, make vector the default, or keep hybrid. Any change to `retrieve.py` or the default mode is "Ask first", built test-first.
   - Limits to state with the result: 20 questions on one PDF, and vector is already at 20/20, so hybrid can tie on this set but not win. A weight tuned on these questions may not carry over.
   - Record it in a new ADR. If the choice isn't hybrid, update the mode in the spec, the PRD and T8–T12, which are written for hybrid.
+  - **Decided 2026-12-29 (owner):** vector by default (ADR-005). Hybrid 17/20, vector 20/20.
   - Files: `docs/decisions/`, maybe `citewise/retrieve.py`, `citewise/config.py`, `docs/specs/evals.md`, `docs/PRD.md`
 
 ## Phase 3: live runs (owner watches each; costs from T4's measurement)
 
-- [ ] **T8: first full hybrid run + hand-grading (owner; ~$1.50)**
-  - `python scripts/smoke_test.py`, then `python evals/run_evals.py --mode hybrid --grading-sheet evals/results/grading.md`.
+- [ ] **T8: first full vector run + hand-grading (owner; ~$1.50)**
+  - `python scripts/smoke_test.py`, then `python evals/run_evals.py --mode vector --grading-sheet evals/results/grading.md`.
   - The owner grades 15–20 answered questions for faithfulness (supported / not) and relevancy (answers it / partly / no), against the PDF pages. Claude computes agreement per metric with the judge's scores.
   - Write the agreement into the spec (Decisions and Success criteria). A metric the judge gets wrong is changed or taken out of `EVAL_GATED_METRICS`, with the owner.
   - Files: `docs/specs/evals.md`, maybe `citewise/config.py`
 
 - [ ] **T9: three baseline runs, thresholds (owner; ~$4.50)**
-  - Run hybrid three times; `--write-baseline` the three results files into `evals/baseline.json`.
+  - Run vector three times; `--write-baseline` the three results files into `evals/baseline.json`.
   - Set `EVAL_ALLOWED_DROP` per gated metric at about twice the measured spread, rounded, with a one-line reason each; hit rate at about one question's worth unless its spread says otherwise.
-  - Verify: `python evals/run_evals.py --mode hybrid --gate` against the new baseline passes (a fourth run, ~$1.50; skip it if the owner prefers, since T11 repeats it in CI).
+  - Verify: `python evals/run_evals.py --mode vector --gate` against the new baseline passes (a fourth run, ~$1.50; skip it if the owner prefers, since T11 repeats it in CI).
   - Files: `evals/baseline.json`, `citewise/config.py`
 
 - [ ] **T10: `.github/workflows/evals.yml` (Claude writes; owner adds the three repository secrets)**
@@ -97,8 +98,8 @@ One task per "go". Live tasks state their cost and wait for the owner before any
   - A throwaway branch sets `TOP_K = 1` and opens a PR: the job runs and fails, naming the metrics that dropped. Then the stage's PR (or a no-op PR) passes. Close the throwaway PR without merging.
   - Files: none kept
 
-- [ ] **T12: vector and keyword runs for the README table (owner; ~$3)**
-  - `run_evals.py --mode vector` and `--mode keyword`; with T9's hybrid mean, one table of all six metrics plus refusal per mode.
+- [ ] **T12: hybrid and keyword runs for the README table (owner; ~$3)**
+  - `run_evals.py --mode hybrid` and `--mode keyword`; with T9's vector mean, one table of all six metrics plus refusal per mode.
   - Files: `README.md`
 
 ## Phase 4: lock it in

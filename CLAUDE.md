@@ -89,7 +89,7 @@ The owner reviewed `python scripts/show_chunks.py data/docent_handbook_13-14.pdf
 - Print a PDF's chunks for review: `python scripts/show_chunks.py data/<file>.pdf [--head N]`. It needs no keys or database. The first run downloads the Voyage tokenizer, and `HF_HUB_OFFLINE=1` skips the update check after that.
 - Store one PDF for `config.DEV_OWNER_ID`: `python scripts/ingest.py data/<file>.pdf`. It calls Voyage and writes to the database; a rerun on the same file embeds and writes nothing. Errors are one line and never show a secret.
 - Score retrieval: `python evals/hit_rate.py [--misses]`. It prints hit rate at 5 for vector, keyword and hybrid over the answerable questions in `evals/golden.json`, embedding each question once (a fraction of a cent). `--misses` lists missed question ids with the page labels retrieved, never chunk text. The golden PDF must be ingested first.
-- Ask a question: `python scripts/ask.py "<question>" [--mode vector|keyword|hybrid]` (default hybrid) for `config.DEV_OWNER_ID`. It calls Voyage, the database and Claude (about $0.0005 an answer). Model and PDF text print one line per field with controls escaped; errors are one line and never show a secret.
+- Ask a question: `python scripts/ask.py "<question>" [--mode vector|keyword|hybrid]` (default vector, ADR-005) for `config.DEV_OWNER_ID`. It calls Voyage, the database and Claude (about $0.0005 an answer). Model and PDF text print one line per field with controls escaped; errors are one line and never show a secret.
 - Check that the database, Voyage and Claude all answer: `python scripts/smoke_test.py`. It makes real API calls (a fraction of a cent), stops at the first failure, and never prints secrets.
 - Check MCP servers: `claude mcp list`
 

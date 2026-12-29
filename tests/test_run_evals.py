@@ -281,11 +281,11 @@ def test_a_run_prints_one_table_and_saves_one_results_file(results_dir, capsys):
 
     run_evals.main([], ask=fake_ask(calls=calls), metrics=fake_metrics(), usage=usage)
 
-    assert calls == [(qid, config.DEV_OWNER_ID, "hybrid") for qid in ("q01", "q02", "u01")]
+    assert calls == [(qid, config.DEV_OWNER_ID, "vector") for qid in ("q01", "q02", "u01")]
     path, saved_run = saved(results_dir)
-    assert path.name.endswith("Z-hybrid.json")
+    assert path.name.endswith("Z-vector.json")
     assert capsys.readouterr().out == (
-        "Mode hybrid: 3 of 3 questions\n"
+        "Mode vector: 3 of 3 questions\n"
         "\n"
         "metric              mean    n\n"
         "faithfulness        0.90    2\n"
@@ -303,7 +303,7 @@ def test_a_run_prints_one_table_and_saves_one_results_file(results_dir, capsys):
     assert set(saved_run) == {"created", "mode", "judge_model", "ragas_version", "golden_sha256",
                               "judge_effort", "relevancy_strictness", "embedding_model",
                               "partial", "n_questions", "rows", "summary", "judge_usage"}
-    assert (saved_run["mode"], saved_run["partial"], saved_run["n_questions"]) == ("hybrid", False, 3)
+    assert (saved_run["mode"], saved_run["partial"], saved_run["n_questions"]) == ("vector", False, 3)
     assert (saved_run["judge_model"], saved_run["ragas_version"]) == (config.JUDGE_MODEL, config.RAGAS_VERSION)
     assert saved_run["golden_sha256"] == hashlib.sha256(run_evals.GOLDEN_PATH.read_bytes()).hexdigest()
     assert [r["id"] for r in saved_run["rows"]] == ["q01", "q02", "u01"]
@@ -420,7 +420,7 @@ def test_the_grading_sheet_holds_escaped_answers_and_cited_pages(results_dir):
 
     text = sheet.read_text(encoding="utf-8")
     assert text.startswith(
-        "# Grading sheet (hybrid)\n"
+        "# Grading sheet (vector)\n"
         "\n"
         "## q01\n"
         "\n"
@@ -491,7 +491,7 @@ def test_a_lone_surrogate_from_the_model_does_not_lose_the_grading_sheet(results
     assert "Bad ? character." in sheet.read_text(encoding="utf-8")
 
 
-@pytest.mark.parametrize("name", ["20260101T000000Z-hybrid.json", "grading.md"])
+@pytest.mark.parametrize("name", ["20260101T000000Z-vector.json", "grading.md"])
 def test_results_are_git_ignored(name):
     command = ["git", "check-ignore", "--quiet", f"evals/results/{name}"]
 
@@ -568,7 +568,7 @@ def settings():
 def results(created, faithfulness, n=2, **changes):
     metrics = {name: {"mean": 0.5, "n": 2} for name in GATED}
     metrics["faithfulness"] = {"mean": faithfulness, "n": n}
-    return {"created": created, "mode": "hybrid", "judge_model": config.JUDGE_MODEL,
+    return {"created": created, "mode": "vector", "judge_model": config.JUDGE_MODEL,
             "ragas_version": config.RAGAS_VERSION, "golden_sha256": "abc", **settings(), "partial": False,
             "rows": [row("q01"), row("q02"), row("u01", type="unanswerable")],
             "summary": {"metrics": metrics}, **changes}
@@ -584,7 +584,7 @@ def test_write_baseline_gives_the_mean_spread_and_lowest_n():
         "runs": [0.7, 0.9, 0.8], "mean": pytest.approx(0.8), "spread": pytest.approx(0.2), "n": 1}
     assert set(baseline["metrics"]) == set(GATED)
     assert {key: baseline[key] for key in ("mode", "judge_model", "ragas_version", "golden_sha256")} == {
-        "mode": "hybrid", "judge_model": config.JUDGE_MODEL, "ragas_version": config.RAGAS_VERSION,
+        "mode": "vector", "judge_model": config.JUDGE_MODEL, "ragas_version": config.RAGAS_VERSION,
         "golden_sha256": "abc"}
     assert {key: baseline[key] for key in SETTINGS} == settings()
     assert (baseline["n_answerable"], baseline["n_unanswerable"]) == (2, 1)
@@ -595,7 +595,7 @@ def test_write_baseline_gives_the_mean_spread_and_lowest_n():
     ([*THREE, results("t4", 0.8)], "three different runs"),
     ([THREE[0], THREE[0], THREE[2]], "three different runs"),
     ([*THREE[:2], results("t3", 0.8, partial=True)], "partial"),
-    ([*THREE[:2], results("t3", 0.8, mode="vector")], "differ in mode"),
+    ([*THREE[:2], results("t3", 0.8, mode="hybrid")], "differ in mode"),
     ([*THREE[:2], results("t3", 0.8, judge_model="other")], "differ in judge_model"),
     ([*THREE[:2], results("t3", 0.8, ragas_version="0.0")], "differ in ragas_version"),
     ([*THREE[:2], results("t3", 0.8, golden_sha256="def")], "differ in golden_sha256"),
@@ -645,7 +645,7 @@ def committed_baseline(**changes):
     """A baseline that matches a fake run on GOOD exactly."""
     means = {"faithfulness": (0.9, 2), "answer_relevancy": (0.8, 2), "context_precision": (0.7, 2),
              "context_recall": (0.6, 2), "hit_rate": (0.5, 2), "citation_validity": (0.75, 4)}
-    baseline = {"mode": "hybrid", "judge_model": config.JUDGE_MODEL, "ragas_version": config.RAGAS_VERSION, **settings(),
+    baseline = {"mode": "vector", "judge_model": config.JUDGE_MODEL, "ragas_version": config.RAGAS_VERSION, **settings(),
                 "golden_sha256": hashlib.sha256(run_evals.GOLDEN_PATH.read_bytes()).hexdigest(),
                 "metrics": {name: {"mean": mean, "n": n} for name, (mean, n) in means.items()}, **changes}
     run_evals.BASELINE_PATH.parent.mkdir(parents=True, exist_ok=True)

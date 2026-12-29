@@ -256,4 +256,4 @@ python scripts/ask.py "<question>" [--mode hybrid]                          # li
 
 ## Open questions
 
-- Resolved 2026-12-17 (owner): `ask.py`'s default `--mode` is `hybrid`; the derived rows were approved with the spec.
+- Resolved 2026-12-17 (owner): `ask.py`'s default `--mode` is `hybrid`; the derived rows were approved with the spec. Changed to `vector` 2026-12-29 (ADR-005).

@@ -43,7 +43,7 @@ def _citation_line(c: Citation) -> str:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Ask a question and print a cited answer.")
     parser.add_argument("question")
-    parser.add_argument("--mode", choices=get_args(Mode), default="hybrid")
+    parser.add_argument("--mode", choices=get_args(Mode), default=config.DEFAULT_MODE)
     args = parser.parse_args(argv)
 
     try:

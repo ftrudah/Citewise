@@ -302,7 +302,7 @@ def _save_and_report(run, n_questions, rows, answers, usage, sheet) -> None:
 def main(argv: list[str] | None = None, *, ask=pipeline_ask, metrics: dict | None = None,
          usage: Counter | None = None) -> None:
     parser = argparse.ArgumentParser(description="Score Citewise on the golden set.")
-    parser.add_argument("--mode", choices=get_args(Mode), default="hybrid")
+    parser.add_argument("--mode", choices=get_args(Mode), default=config.DEFAULT_MODE)
     parser.add_argument("--grading-sheet", type=Path, metavar="PATH",
                         help="also write questions and answers for hand-grading, under evals/results/")
     action = parser.add_mutually_exclusive_group()

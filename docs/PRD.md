@@ -36,7 +36,7 @@ Rerankers, background workers, AWS and Terraform, file types other than PDF, cha
 | Generation | Anthropic SDK, `claude-haiku-5-5` |
 | Embeddings | Voyage `voyage-4`, 1024 dims; `input_type="document"` for chunks, `"query"` for questions |
 | Database | Supabase free plan: Postgres + pgvector |
-| Retrieval | Hybrid in SQL: vector leg + keyword leg (`websearch_to_tsquery` with its terms ORed + `ts_rank_cd`, not true BM25; ADR-003), merged with RRF (k = 60). Vector-only is built first. |
+| Retrieval | Hybrid in SQL: vector leg + keyword leg (`websearch_to_tsquery` with its terms ORed + `ts_rank_cd`, not true BM25; ADR-003), merged with RRF (k = 60). Vector-only is built first. Vector is the default mode for now (ADR-005). |
 | Citations | Per-request labels S1–S5; the model returns quotes, and code verifies each quote appears in the cited chunk |
 | Evals | Ragas (version pinned later), `claude-sonnet-5-5` judge at temperature 0, golden set in `evals/golden.json` |
 | PDF extraction | `pypdf`, with its `crypto` extra (`cryptography`) so AES-encrypted PDFs open (approved 2026-12-03, `docs/decisions/001-cryptography-for-aes-pdfs.md`) and its `fonts` extra (`fontTools`) to repair character maps that split characters in half (approved 2026-12-05, `docs/decisions/002-fonttools-for-broken-character-maps.md`); swap only if the extracted text is poor |
@@ -59,7 +59,7 @@ supabase db push --remote          # apply pending migrations to the linked proj
 python scripts/smoke_test.py       # DB, Voyage and Claude all answer
 python scripts/ingest.py data/<file>.pdf   # store one PDF for DEV_OWNER_ID (Voyage + DB); a rerun is a no-op
 python evals/hit_rate.py [--misses]        # hit rate at 5 per retrieval mode on evals/golden.json (Voyage + DB)
-python scripts/ask.py "<question>" [--mode hybrid]   # a cited answer for DEV_OWNER_ID (Voyage + DB + Claude)
+python scripts/ask.py "<question>" [--mode vector]   # a cited answer for DEV_OWNER_ID (Voyage + DB + Claude)
 pytest                             # all tests
 pytest tests/test_chunking.py::test_never_crosses_page   # one test
 claude mcp list                    # Supabase MCP shows "✔ Connected"

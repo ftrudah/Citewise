@@ -11,11 +11,11 @@ The main reader is a hiring reviewer, who should see a gate that really runs and
 This covers PRD user story 5 ("a pull request that lowers answer quality past a set threshold fails CI"), the PRD's Evals row, success criteria "20+ golden questions with reference answers", "compared … in one table", "Ragas … on every run" and "CI fails when a score drops", PRD open questions 2 and 3, and the plan's "Evaluation pipeline" section.
 
 **Acceptance criteria**
-1. `python evals/run_evals.py --mode hybrid` calls `pipeline.ask()` once for every golden question, scores every metric below, prints one summary table, and writes one results JSON under `evals/results/`.
+1. `python evals/run_evals.py --mode vector` calls `pipeline.ask()` once for every golden question, scores every metric below, prints one summary table, and writes one results JSON under `evals/results/`.
 2. Answerable questions get faithfulness, answer relevancy, context precision, context recall, hit rate at 5 and citation validity. Unanswerable questions get only "refused", and stay out of every other average.
 3. `evals/golden.json` holds at least 20 questions: at least 3 unanswerable, every entry with a `type`, and every answerable entry with a `reference` answer, all reviewed by the owner.
 4. `evals/baseline.json` is committed. It holds three runs' scores, their mean and spread per metric, and what they were measured with (see "Baseline compatibility" under Decisions).
-5. `python evals/run_evals.py --mode hybrid --gate` exits non-zero when the mean of a gated Ragas metric, hit rate or citation validity drops below its baseline by more than its threshold in `config.py`, when a gated Ragas metric scored fewer questions than in any baseline run, when any unanswerable question is answered, or when the run can't be compared with the baseline.
+5. `python evals/run_evals.py --mode vector --gate` exits non-zero when the mean of a gated Ragas metric, hit rate or citation validity drops below its baseline by more than its threshold in `config.py`, when a gated Ragas metric scored fewer questions than in any baseline run, when any unanswerable question is answered, or when the run can't be compared with the baseline.
 6. `.github/workflows/evals.yml` runs the gate on pull requests that touch the code or the eval files, and on a weekly schedule. A paused database fails the job with a one-line message saying so.
 7. The judge is checked against the owner's hand grades of 15–20 answers before the baseline is committed, and the agreement is written down.
 8. Unit tests need no network, no API keys and no database.
@@ -36,8 +36,8 @@ Settled in the 2026-12-18 grill (owner-approved restate), unless marked **derive
 | Zero contexts | `ask()` can return no chunks. Faithfulness, precision and recall then score 0 without a judge call (Ragas raises `ValueError` on empty `retrieved_contexts`), and the row is marked. **Derived.** |
 | Citation validity (PRD) | Verified citations ÷ all citations, pooled over the run's answerable questions, from `Citation.verified`. It's computed in code, and `answer.py` isn't touched. |
 | Hit rate at 5 | `evals.hit_rate.is_hit` on `Result.contexts`, so it costs no extra retrieval and no extra Voyage call. |
-| Modes (owner, grill Q3) | CI and the gate run **hybrid only**. `--mode vector` and `--mode keyword` run by hand for the README's one comparison table. |
-| Cost cap (owner, 2026-12-18, replacing the grill's $0.50) | **About $2 per CI run, with all four Ragas metrics gated on every PR** (option b). The estimate for a full hybrid run of 20 answerable questions is $1.30–1.80. Runner minutes cost nothing: standard GitHub-hosted runners are free in public repositories. **Towards the end of the project, switch to option (a):** CI gates only faithfulness and answer relevancy plus the deterministic checks (about $0.40), while the weekly run keeps all four (see Follow-ups). |
+| Modes (owner, grill Q3) | CI and the gate run **vector only** (hybrid until T7b; ADR-005). `--mode hybrid` and `--mode keyword` run by hand for the README's one comparison table. |
+| Cost cap (owner, 2026-12-18, replacing the grill's $0.50) | **About $2 per CI run, with all four Ragas metrics gated on every PR** (option b). The estimate for a full vector run of 20 answerable questions is $1.30–1.80. Runner minutes cost nothing: standard GitHub-hosted runners are free in public repositories. **Towards the end of the project, switch to option (a):** CI gates only faithfulness and answer relevancy plus the deterministic checks (about $0.40), while the weekly run keeps all four (see Follow-ups). |
 | What `--gate` scores | Only the Ragas metrics in `config.EVAL_GATED_METRICS`, plus hit rate, citation validity and refusal. A plain run scores all four. So switching to (a) is a one-line change to that tuple, and the weekly job adds a second run without `--gate` that scores everything. **Derived.** |
 | Gate form (owner, grill Q4) | Per metric. Each gated metric has a fixed allowed drop in `config.EVAL_ALLOWED_DROP`, set at about twice the spread measured over three baseline runs and rounded to a clean number. The reasoning is written next to each value. No averaging across metrics, and no thresholds computed at run time. |
 | Baseline compatibility | `baseline.json` records `judge_model`, `judge_effort`, `relevancy_strictness`, `embedding_model`, `ragas_version`, `golden_sha256` and `mode`. `--gate` refuses to compare (exit 2, one line) when any of them differs from the run, so a changed judge or golden set forces a re-baseline (PRD: "never change the judge … without re-baselining"). **Derived.** |
@@ -90,7 +90,7 @@ def build_metrics(client=None, usage: Counter | None = None) -> dict[str, BaseMe
 ### `evals/run_evals.py` (new)
 
 ```bash
-python evals/run_evals.py [--mode hybrid|vector|keyword] [--gate] [--write-baseline RESULTS ...]
+python evals/run_evals.py [--mode vector|vector|keyword] [--gate] [--write-baseline RESULTS ...]
 ```
 
 ```python
@@ -139,7 +139,7 @@ It prints no chunk text and no model text. One exception (owner, 2026-12-18, at 
 ### `evals/baseline.json` (new, committed)
 
 ```json
-{"created": "2026-12-…", "mode": "hybrid", "judge_model": "claude-sonnet-5-5", "ragas_version": "0.4.4",
+{"created": "2026-12-…", "mode": "vector", "judge_model": "claude-sonnet-5-5", "ragas_version": "0.4.4",
  "judge_effort": "low", "relevancy_strictness": 3, "embedding_model": "voyage-4",
  "golden_sha256": "…", "n_answerable": 20, "n_unanswerable": 4,
  "metrics": {"faithfulness": {"runs": [0.0, 0.0, 0.0], "mean": 0.0, "spread": 0.0, "n": 20}, "...": {}}}
@@ -169,7 +169,7 @@ jobs:
       RAGAS_DO_NOT_TRACK: "true"
     steps:
       # checkout, setup-python 3.12, pip install -r requirements-evals.txt, pytest, then:
-      - run: python evals/run_evals.py --mode hybrid --gate
+      - run: python evals/run_evals.py --mode vector --gate
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           VOYAGE_API_KEY: ${{ secrets.VOYAGE_API_KEY }}
@@ -196,7 +196,7 @@ Judge calls per answerable question, counted in the 0.4.4 source:
 | Context recall | 1 | ~4K | ~0.3K |
 | **All four** | **11** | **~20K ≈ $0.04** | **~2K ≈ $0.02** |
 
-So about **$0.06–0.08 per answerable question** with thinking off, and **$1.30–1.80 per full hybrid run** of 20 answerable questions. `ask()` adds about $0.001 a question. These are **estimates**: the input figures assume Ragas's prompt templates (2–7 KB of source each) come to about 1–1.5K tokens. The smoke test measures real usage on one sample, and the plan re-checks the numbers before any full run.
+So about **$0.06–0.08 per answerable question** with thinking off, and **$1.30–1.80 per full vector run** of 20 answerable questions. `ask()` adds about $0.001 a question. These are **estimates**: the input figures assume Ragas's prompt templates (2–7 KB of source each) come to about 1–1.5K tokens. The smoke test measures real usage on one sample, and the plan re-checks the numbers before any full run.
 
 **Measured 2026-12-20 (T4, one sample with 2 contexts):** 8 judge calls, no retries, 13,988 input and 744 output tokens, **$0.035**. Scores: faithfulness 0.50 (one of two claims was unsupported, on purpose), answer relevancy 0.63, context precision 1.00, context recall 1.00. Every request carried `thinking: between_tools`, `effort: low` and `max_tokens: 4096` with no sampling parameters, and every reply was one text block that parsed first time.
 
@@ -233,8 +233,8 @@ Versions: `ragas` 0.4.4 (PyPI JSON, latest release, 2026-12-18; wheel unpacked a
 
 ```bash
 pytest tests/test_run_evals.py tests/test_judge.py               # unit, no network
-python evals/run_evals.py --mode hybrid                            # live: Voyage + DB + Haiku + Sonnet judge
-python evals/run_evals.py --mode hybrid --gate                     # live, then compare with baseline.json
+python evals/run_evals.py --mode vector                            # live: Voyage + DB + Haiku + Sonnet judge
+python evals/run_evals.py --mode vector --gate                     # live, then compare with baseline.json
 python evals/run_evals.py --write-baseline evals/results/a.json evals/results/b.json evals/results/c.json
 python evals/hit_rate.py [--misses]                                # unchanged: retrieval only
 ```
@@ -264,7 +264,7 @@ python evals/hit_rate.py [--misses]                                # unchanged: 
 ## Success criteria
 
 - [ ] `golden.json` holds 20+ questions (at least 3 unanswerable), every one with `type`, and every answerable one with an owner-reviewed `reference`.
-- [ ] `run_evals.py` prints and saves all six metrics plus the refusal rate for hybrid, and the README has one vector / keyword / hybrid table.
+- [ ] `run_evals.py` prints and saves all six metrics plus the refusal rate for vector, and the README has one vector / keyword / hybrid table.
 - [ ] The one-sample smoke test passed, and its measured cost is recorded here.
 - [ ] Hand grades of 15–20 answers are compared with the judge, and the agreement is written down.
 - [ ] `baseline.json` is committed from three runs, and each threshold in `config.py` sits above the measured spread with its reasoning.

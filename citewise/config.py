@@ -52,6 +52,7 @@ MAX_PAGE_LABEL_CHARS = 32
 # Chunking and retrieval
 CHUNK_TOKENS = 500
 CHUNK_OVERLAP = 50
+DEFAULT_MODE = "vector"  # docs/decisions/005-vector-retrieval-by-default.md
 TOP_K = 5
 CANDIDATES_PER_LEG = 20
 RRF_K = 60
