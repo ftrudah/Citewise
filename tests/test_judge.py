@@ -4,6 +4,7 @@ import asyncio
 import inspect
 import importlib
 import json
+import logging
 import os
 import threading
 from collections import Counter
@@ -150,3 +151,13 @@ def test_usage_counts_every_parse_retry():
         asyncio.run(metrics["context_recall"].ascore(**RECALL))
 
     assert usage == {"requests": 4, "input_tokens": 4, "output_tokens": 4}
+
+
+def test_a_reply_that_never_parses_logs_nothing(caplog):
+    # run_evals prints one line per error, so instructor must not add its own.
+    metrics = judge.build_metrics(client=fake_client({"wrong": "shape"}, []))
+
+    with pytest.raises(Exception):
+        asyncio.run(metrics["context_recall"].ascore(**RECALL))
+
+    assert [r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING] == []
