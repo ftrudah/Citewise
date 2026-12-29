@@ -2,7 +2,7 @@
 
 Citewise answers questions about PDFs you upload, cites the exact passage behind each claim, and scores its own answer quality with evals that run on every change.
 
-> Status: in progress. Ingestion works (`python scripts/ingest.py data/<file>.pdf` stores one PDF), and so does retrieval: vector, keyword and hybrid search, scored with `python evals/hit_rate.py`. Cited answers work too (`python scripts/ask.py "<question>"`). The full evals are not built yet. See [docs/PRD.md](docs/PRD.md) for scope and the definition of done.
+> Status: in progress. Ingestion works (`python scripts/ingest.py data/<file>.pdf` stores one PDF), and so does retrieval: vector, keyword and hybrid search, scored with `python evals/hit_rate.py`. Cited answers work too (`python scripts/ask.py "<question>"`). `python evals/run_evals.py` scores the golden set with the full metrics; the baseline and CI gate are not built yet. See [docs/PRD.md](docs/PRD.md) for scope and the definition of done.
 
 ## How it works (planned)
 
@@ -66,6 +66,7 @@ Schema changes still go through `supabase db push --remote`, not the MCP server.
 pytest                         # unit tests, no network
 python scripts/smoke_test.py   # checks the database, Voyage and Claude all answer (real calls)
 python evals/hit_rate.py       # hit rate at 5 per retrieval mode on evals/golden.json (real calls)
+python evals/run_evals.py      # all metrics, judged by Claude; needs requirements-evals.txt (paid calls, over $1 a run)
 ```
 
 Expected smoke test output:
