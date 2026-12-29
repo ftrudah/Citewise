@@ -6,6 +6,7 @@ import importlib
 import json
 import os
 import threading
+from collections import Counter
 
 import pytest
 
@@ -126,3 +127,26 @@ def test_an_unparseable_reply_is_tried_four_times_at_most():
             user_input="q?", retrieved_contexts=["context"], reference="reference"))
 
     assert len(requests) == 4  # the spec's worst-case cost depends on this
+
+
+RECALL = {"user_input": "q?", "retrieved_contexts": ["context"], "reference": "reference"}
+GOOD_REPLY = {"classifications": [{"statement": "s", "reason": "r", "attributed": 1}]}
+
+
+def test_usage_counts_each_judge_reply():
+    usage = Counter()
+    metrics = judge.build_metrics(client=fake_client(GOOD_REPLY, []), usage=usage)
+
+    asyncio.run(metrics["context_recall"].ascore(**RECALL))
+
+    assert usage == {"requests": 1, "input_tokens": 1, "output_tokens": 1}
+
+
+def test_usage_counts_every_parse_retry():
+    usage = Counter()
+    metrics = judge.build_metrics(client=fake_client({"wrong": "shape"}, []), usage=usage)
+
+    with pytest.raises(Exception):
+        asyncio.run(metrics["context_recall"].ascore(**RECALL))
+
+    assert usage == {"requests": 4, "input_tokens": 4, "output_tokens": 4}

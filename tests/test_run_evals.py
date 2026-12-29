@@ -1,9 +1,13 @@
 import asyncio
 import copy
+import hashlib
 import json
+import subprocess
+from collections import Counter
 from types import SimpleNamespace
 from uuid import UUID
 
+import psycopg
 import pytest
 
 from citewise import config
@@ -227,3 +231,266 @@ def test_summarize_gives_none_when_nothing_was_scored():
     assert summary["metrics"]["faithfulness"] == {"mean": None, "n": 0}
     assert summary["metrics"]["citation_validity"] == {"mean": None, "n": 0}
     assert summary["refusal_rate"] == {"mean": None, "n": 0}
+
+
+# --- the command line (T6) ---
+
+ENDINGS = {"q01": (answered(True, False), [HIT]), "q02": (answered(True, True), [OTHER]), "u01": (REFUSAL, [OTHER])}
+UNREACHABLE = "database unreachable — a free Supabase project pauses after a week idle; resume it, then re-run\n"
+
+
+@pytest.fixture
+def results_dir(tmp_path, monkeypatch):
+    directory = tmp_path / "evals" / "results"
+    monkeypatch.setattr(run_evals, "GOLDEN_PATH", write(tmp_path, GOOD))
+    monkeypatch.setattr(run_evals, "RESULTS_DIR", directory)
+    return directory
+
+
+def fake_ask(endings=None, calls=None):
+    """Answers by question id. An exception instance in place of an ending is raised."""
+    endings = {**ENDINGS, **(endings or {})}
+
+    def ask(question, owner_id, mode):
+        qid = next(q["id"] for q in GOOD["questions"] if q["question"] == question)
+        if calls is not None:
+            calls.append((qid, owner_id, mode))
+        if isinstance(endings[qid], BaseException):
+            raise endings[qid]
+        return Result(*endings[qid])
+
+    return ask
+
+
+def saved(directory):
+    [path] = directory.glob("*.json")
+    return path, json.loads(path.read_text(encoding="utf-8"))
+
+
+def failed_run(capsys, argv=(), **kwargs):
+    with pytest.raises(SystemExit) as exit:
+        run_evals.main(list(argv), **{"ask": fake_ask(), "metrics": fake_metrics(), **kwargs})
+    assert exit.value.code == 1
+    return capsys.readouterr()
+
+
+def test_a_run_prints_one_table_and_saves_one_results_file(results_dir, capsys):
+    calls = []
+    usage = Counter(requests=8, input_tokens=13988, output_tokens=744)
+
+    run_evals.main([], ask=fake_ask(calls=calls), metrics=fake_metrics(), usage=usage)
+
+    assert calls == [(qid, config.DEV_OWNER_ID, "hybrid") for qid in ("q01", "q02", "u01")]
+    path, saved_run = saved(results_dir)
+    assert path.name.endswith("Z-hybrid.json")
+    assert capsys.readouterr().out == (
+        "Mode hybrid: 3 of 3 questions\n"
+        "\n"
+        "metric              mean    n\n"
+        "faithfulness        0.90    2\n"
+        "answer_relevancy    0.80    2\n"
+        "context_precision   0.70    2\n"
+        "context_recall      0.60    2\n"
+        "hit_rate            0.50    2\n"
+        "citation_validity   0.75    4\n"
+        "refusal_rate        1.00    1\n"
+        "wrong_refusals         0    2\n"
+        "\n"
+        "Judge: 8 requests, 13988 input + 744 output tokens, $0.0354\n"
+        f"Results: {path}\n"
+    )
+    assert set(saved_run) == {"created", "mode", "judge_model", "ragas_version", "golden_sha256",
+                              "partial", "n_questions", "rows", "summary", "judge_usage"}
+    assert (saved_run["mode"], saved_run["partial"], saved_run["n_questions"]) == ("hybrid", False, 3)
+    assert (saved_run["judge_model"], saved_run["ragas_version"]) == (config.JUDGE_MODEL, config.RAGAS_VERSION)
+    assert saved_run["golden_sha256"] == hashlib.sha256(run_evals.GOLDEN_PATH.read_bytes()).hexdigest()
+    assert [r["id"] for r in saved_run["rows"]] == ["q01", "q02", "u01"]
+    assert saved_run["summary"] == run_evals.summarize(saved_run["rows"])
+    assert saved_run["judge_usage"] == {"requests": 8, "input_tokens": 13988, "output_tokens": 744,
+                                        "cost_usd": pytest.approx(0.035416)}
+
+
+def test_the_mode_flag_reaches_ask_and_the_filename(results_dir):
+    calls = []
+
+    run_evals.main(["--mode", "keyword"], ask=fake_ask(calls=calls), metrics=fake_metrics())
+
+    assert {mode for _, _, mode in calls} == {"keyword"}
+    path, saved_run = saved(results_dir)
+    assert path.name.endswith("Z-keyword.json") and saved_run["mode"] == "keyword"
+
+
+def test_no_chunk_answer_or_quote_text_is_saved_or_printed(results_dir, capsys):
+    chunk = RetrievedChunk(1, DOC, "golden.pdf", 13, "13", "SECRET-CHUNK", 0.5)
+    citation = Citation("S1", 1, DOC, "golden.pdf", 13, "13", "SECRET-QUOTE", True, None, False)
+    answer = Answer(True, [Statement("SECRET-ANSWER", [citation])], None)
+
+    run_evals.main([], ask=fake_ask({"q01": (answer, [chunk])}), metrics=fake_metrics())
+
+    everything = saved(results_dir)[0].read_text(encoding="utf-8") + capsys.readouterr().out
+    assert "SECRET" not in everything
+    assert not list(results_dir.glob("*.md"))  # no grading sheet unless asked
+
+
+def test_the_whole_run_uses_one_event_loop(results_dir):
+    loops = []
+
+    class LoopMetric(FakeMetric):
+        async def ascore(self, **kwargs):
+            loops.append(asyncio.get_running_loop())
+            return await super().ascore(**kwargs)
+
+    run_evals.main([], ask=fake_ask(), metrics={"context_recall": LoopMetric(1.0)})
+
+    assert len(loops) == 2 and loops[0] is loops[1]
+
+
+def test_an_unreachable_database_at_the_first_ask_says_so(results_dir, capsys):
+    error = psycopg.OperationalError("connection to server failed: timeout")
+
+    output = failed_run(capsys, ask=fake_ask({"q01": error}))
+
+    assert output.err == UNREACHABLE
+    path, saved_run = saved(results_dir)
+    assert (saved_run["partial"], saved_run["rows"]) == (True, [])
+    assert output.out == (
+        "Judge: 0 requests, 0 input + 0 output tokens, $0.0000\n"
+        f"Results (partial, 0 of 3 questions): {path}\n"
+    )
+
+
+def test_a_run_with_no_answers_leaves_no_grading_sheet(results_dir, capsys):
+    sheet = results_dir / "grading.md"
+
+    failed_run(capsys, ["--grading-sheet", str(sheet)], ask=fake_ask({"q01": RuntimeError("down")}))
+
+    assert not sheet.exists()
+
+
+def test_a_later_error_keeps_finished_rows_and_redacts_secrets(results_dir, capsys, monkeypatch):
+    monkeypatch.setattr(config, "VOYAGE_API_KEY", "pa-PLANTED-KEY")
+    error = psycopg.OperationalError("lost\nconnection \x1b[31m pa-PLANTED-KEY")
+
+    output = failed_run(capsys, ask=fake_ask({"q02": error}))
+
+    assert output.err == "eval failed at q02 (OperationalError): lost connection <U+001B>[31m ***\n"
+    saved_run = saved(results_dir)[1]
+    assert saved_run["partial"] is True
+    assert [r["id"] for r in saved_run["rows"]] == ["q01"]
+
+
+def test_a_judge_error_never_shows_its_message(results_dir, capsys):
+    class BrokenMetric(FakeMetric):
+        async def ascore(self, **kwargs):
+            raise RuntimeError("SECRET raw judge reply")
+
+    output = failed_run(capsys, metrics={"context_recall": BrokenMetric(0)})
+
+    assert output.err == "judge failed at q01 (RuntimeError); its message can hold the judge's reply, so it isn't shown\n"
+    assert "SECRET" not in output.out + saved(results_dir)[0].read_text(encoding="utf-8")
+
+
+def test_an_interrupted_run_still_saves_the_finished_rows(results_dir):
+    with pytest.raises(KeyboardInterrupt):
+        run_evals.main([], ask=fake_ask({"q02": KeyboardInterrupt()}), metrics=fake_metrics())
+
+    saved_run = saved(results_dir)[1]
+    assert saved_run["partial"] is True and [r["id"] for r in saved_run["rows"]] == ["q01"]
+
+
+def test_a_broken_golden_set_stops_before_any_call(results_dir, capsys, tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(run_evals, "GOLDEN_PATH", write(tmp_path, {**GOOD, "questions": []}))
+
+    output = failed_run(capsys, ask=fake_ask(calls=calls))
+
+    assert output.err == "cannot start (ValueError): no questions\n"
+    assert calls == [] and not results_dir.exists()
+
+
+def test_the_grading_sheet_holds_escaped_answers_and_cited_pages(results_dir):
+    cited = Citation("S1", 1, DOC, "golden.pdf", 13, "13", "a quote", True, None, False)
+    unknown = Citation("S9", None, None, None, None, None, "a quote", False, "unknown source", False)
+    answer = Answer(True, [Statement("History\x1b[31m first.\n![x](http://evil)", [cited, unknown])], None)
+    sheet = results_dir / "grading.md"
+
+    run_evals.main(["--grading-sheet", str(sheet)], ask=fake_ask({"q01": (answer, [HIT])}), metrics=fake_metrics())
+
+    text = sheet.read_text(encoding="utf-8")
+    assert text.startswith(
+        "# Grading sheet (hybrid)\n"
+        "\n"
+        "## q01\n"
+        "\n"
+        "Question: What comes first?\n"
+        "\n"
+        "Reference: The history comes first.\n"
+        "\n"
+        "Answer:\n"
+        "\n"
+        "    History<U+001B>[31m first. ![x](http://evil)\n"
+        "\n"
+        "Cited pages:\n"
+        "\n"
+        "    golden.pdf p.13\n"
+        "    unknown source (not verified)\n"
+        "\n"
+        "## q02\n"
+    )
+    assert text.endswith(
+        "## u01\n"
+        "\n"
+        "Question: What does it cost?\n"
+        "\n"
+        "Reference: (unanswerable)\n"
+        "\n"
+        "Answer:\n"
+        "\n"
+        "    The document doesn't contain an answer to this question.\n"
+        "\n"
+        "Cited pages:\n"
+        "\n"
+        "    none\n"
+    )
+
+
+@pytest.mark.parametrize("target", ["grading.md", "evals/results/../grading.md", "evals/results",
+                                    "evals/results/link/grading.md"])
+def test_a_grading_sheet_outside_the_results_folder_is_refused(results_dir, capsys, tmp_path, target):
+    calls = []
+    results_dir.mkdir(parents=True)
+    (tmp_path / "elsewhere").mkdir()
+    (results_dir / "link").symlink_to(tmp_path / "elsewhere")
+
+    output = failed_run(capsys, ["--grading-sheet", str(tmp_path / target)], ask=fake_ask(calls=calls))
+
+    assert output.err == "cannot write the grading sheet: the path must be a file under evals/results/\n"
+    assert calls == []
+
+
+def test_an_existing_grading_sheet_is_never_overwritten(results_dir, capsys):
+    calls = []
+    results_dir.mkdir(parents=True)
+    sheet = results_dir / "grading.md"
+    sheet.write_text("my grades", encoding="utf-8")
+
+    output = failed_run(capsys, ["--grading-sheet", str(sheet)], ask=fake_ask(calls=calls))
+
+    assert output.err == "cannot write the grading sheet: that file already exists\n"
+    assert calls == [] and sheet.read_text(encoding="utf-8") == "my grades"
+
+
+def test_a_lone_surrogate_from_the_model_does_not_lose_the_grading_sheet(results_dir):
+    answer = Answer(True, [Statement("Bad \ud800 character.", [])], None)
+    sheet = results_dir / "grading.md"
+
+    run_evals.main(["--grading-sheet", str(sheet)], ask=fake_ask({"q01": (answer, [HIT])}), metrics=fake_metrics())
+
+    assert "Bad ? character." in sheet.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("name", ["20260101T000000Z-hybrid.json", "grading.md"])
+def test_results_are_git_ignored(name):
+    command = ["git", "check-ignore", "--quiet", f"evals/results/{name}"]
+
+    assert subprocess.run(command, cwd=config.PROJECT_ROOT).returncode == 0

@@ -46,7 +46,7 @@ One task per "go". Live tasks state their cost and wait for the owner before any
   - Verify: the full `pytest` with no network.
   - Files: `evals/run_evals.py`, `tests/test_run_evals.py`
 
-- [ ] **T6: the `run_evals.py` CLI, results JSON, errors, grading sheet, test-first (Claude)**
+- [x] **T6: the `run_evals.py` CLI, results JSON, errors, grading sheet, test-first (Claude)**
   - Tests first, with fake `ask` and fake metrics injected into `main`: one summary table printed; one results file written under a tmp `evals/results/` with ids, scores, flags, counts and page labels and **no chunk or answer text**; a `psycopg.OperationalError` at the first `ask` exits non-zero with the spec's one-line "database unreachable" message; any other error writes partial results and exits non-zero, with keys redacted; `--grading-sheet` (if the owner accepts the plan's open question) writes the escaped answers only when asked.
   - Also test (audit, 2026-12-21): a judge error prints fixed text and the question id, never the exception's message, which holds the judge's raw reply; the run's judge requests, tokens and cost, retries included, come from `usage` and are printed and saved.
   - Use one `asyncio.run` for the whole run: with one per question, a reused client fails on the second.
