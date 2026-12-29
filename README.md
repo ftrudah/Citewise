@@ -2,7 +2,7 @@
 
 Citewise answers questions about PDFs you upload, cites the exact passage behind each claim, and scores its own answer quality with evals that run on every change.
 
-> Status: in progress. Ingestion works (`python scripts/ingest.py data/<file>.pdf` stores one PDF), and so does retrieval: vector, keyword and hybrid search, scored with `python evals/hit_rate.py`. Cited answers work too (`python scripts/ask.py "<question>"`). `python evals/run_evals.py` scores the golden set with the full metrics; the baseline and CI gate are not built yet. See [docs/PRD.md](docs/PRD.md) for scope and the definition of done.
+> Status: in progress. Ingestion works (`python scripts/ingest.py data/<file>.pdf` stores one PDF), and so does retrieval: vector, keyword and hybrid search, scored with `python evals/hit_rate.py`. Cited answers work too (`python scripts/ask.py "<question>"`). `python evals/run_evals.py` scores the golden set with the full metrics. Its `--gate` flag is built but refuses to run until a baseline and thresholds are set; the CI job isn't built yet. See [docs/PRD.md](docs/PRD.md) for scope and the definition of done.
 
 ## How it works (planned)
 

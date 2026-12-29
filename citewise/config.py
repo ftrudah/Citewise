@@ -37,6 +37,8 @@ RELEVANCY_STRICTNESS = 3  # Ragas default: questions generated per answer
 JUDGE_USD_PER_MTOK_INPUT = 2.00  # Sonnet 5.5 list price (2026-12-18), for the cost a run prints
 JUDGE_USD_PER_MTOK_OUTPUT = 10.00
 EVAL_GATED_METRICS = ("faithfulness", "answer_relevancy", "context_precision", "context_recall")
+# How far each gated score may fall below baseline.json, per metric (hit_rate and citation_validity too).
+EVAL_ALLOWED_DROP: dict[str, float] = {}  # filled in T9 from three runs; --gate refuses to run until then
 
 # PDF extraction. A crafted font program of a few hundred bytes can cost ~1.3 s and ~160 MB to
 # parse, so repairing broken character maps parses at most this many fonts per PDF

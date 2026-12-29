@@ -161,3 +161,15 @@ def test_a_reply_that_never_parses_logs_nothing(caplog):
         asyncio.run(metrics["context_recall"].ascore(**RECALL))
 
     assert [r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING] == []
+
+
+def test_an_api_error_is_chained_to_the_error_ragas_raises():
+    # run_evals names the cause's type, so a bad request or an outage can be told from a bad reply.
+    error = {"type": "error", "error": {"type": "invalid_request_error", "message": "bad"}}
+    http_client = httpx2.AsyncClient(transport=httpx2.MockTransport(lambda request: httpx2.Response(400, json=error)))
+    client = anthropic.AsyncAnthropic(api_key="test-key", http_client=http_client)
+
+    with pytest.raises(Exception) as raised:
+        asyncio.run(judge.build_metrics(client=client)["context_recall"].ascore(**RECALL))
+
+    assert type(raised.value.__cause__).__name__ == "BadRequestError"

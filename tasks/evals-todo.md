@@ -54,7 +54,7 @@ One task per "go". Live tasks state their cost and wait for the owner before any
   - Verify: the full `pytest` with no network. `/security-and-hardening` runs.
   - Files: `evals/run_evals.py`, `tests/test_run_evals.py`, `.gitignore`
 
-- [ ] **T7: `--gate`, `--write-baseline`, compatibility check, test-first (Claude)**
+- [x] **T7: `--gate`, `--write-baseline`, compatibility check, test-first (Claude)**
   - Tests first: `--gate` calls only the Ragas metrics in `EVAL_GATED_METRICS` (a fake outside the tuple is never awaited); `gate` passes at exactly the allowed drop and fails just past it, per metric; one answered unanswerable fails; hit rate and citation validity are gated too; a gated Ragas metric that scored fewer questions than the baseline's lowest `n` fails, but fewer citations doesn't; a different `judge_model`, `ragas_version`, `golden_sha256` or `mode` exits 2 with one line; `write_baseline` gives the mean and spread from three canned results files.
   - Then write them.
   - Verify: the full `pytest` with no network.
