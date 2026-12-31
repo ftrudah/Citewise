@@ -96,9 +96,13 @@ One task per "go". Live tasks state their cost and wait for the owner before any
   - Files: `.github/workflows/evals.yml`
   - **Done 2026-12-30:** workflow written; `scripts/**` added to the path filter. Checked with `actionlint` 1.7.12 and offline; no run with keys yet. Secrets not added: leave them until T11, so earlier runs fail before any paid call.
 
-- [ ] **T11: prove the gate (owner; ~$3)**
+- [x] **T11: prove the gate (owner; ~$3)**
   - A throwaway branch sets `TOP_K = 1` and opens a PR: the job runs and fails, naming the metrics that dropped. Then the stage's PR (or a no-op PR) passes. Close the throwaway PR without merging.
   - Files: none kept
+  - **Done 2026-12-31:**
+    - Passing: a manual run on `main`, not a pull request as written (run 52915843259, commit `040883d`): all gated scores within their allowed drops, judge $1.23.
+    - Failing: draft PR #19 with `TOP_K = 1` (run 52917268801) failed, naming answer relevancy 0.555, context precision 0.750, context recall 0.750, hit rate 0.650, and faithfulness scored on 15 questions instead of 20 (5 answerable ones refused). Judge $0.52. Closed without merging; branch deleted.
+    - The throwaway branch also passed `k=5` in the one test that relied on the default `TOP_K`, so `pytest` didn't stop the job before the gate.
 
 - [ ] **T12: hybrid and keyword runs for the README table (owner; ~$3)**
   - `run_evals.py --mode hybrid` and `--mode keyword`; with T9's vector mean, one table of all six metrics plus refusal per mode.
