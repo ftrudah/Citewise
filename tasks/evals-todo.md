@@ -76,7 +76,7 @@ One task per "go". Live tasks state their cost and wait for the owner before any
 
 ## Phase 3: live runs (owner watches each; costs from T4's measurement)
 
-- [ ] **T8: first full vector run + hand-grading (owner; ~$1.50)**
+- [x] **T8: first full vector run + hand-grading (owner; ~$1.50)**
   - `python scripts/smoke_test.py`, then `python evals/run_evals.py --mode vector --grading-sheet evals/results/grading.md`.
   - The owner grades 15–20 answered questions for faithfulness (supported / not) and relevancy (answers it / partly / no), against the PDF pages. Claude computes agreement per metric with the judge's scores.
   - Write the agreement into the spec (Decisions and Success criteria). A metric the judge gets wrong is changed or taken out of `EVAL_GATED_METRICS`, with the owner.
