@@ -13,7 +13,7 @@ Citewise answers questions about PDFs you upload, cites the exact passage behind
 
 ## Retrieval comparison
 
-All three retrieval modes, scored on the same 24 questions about one PDF (CDC's 2021 falls care plan) on 2026-12-31. 20 are answerable and 4 aren't. Higher is better, except for wrong refusals.
+All three retrieval modes, scored on the same 24 questions about one PDF (CDC's 2021 falls care plan): vector on 2026-12-30, hybrid and keyword on 2026-12-31. 20 are answerable and 4 aren't. Higher is better, except for wrong refusals.
 
 | Metric | Vector (default) | Hybrid | Keyword |
 |---|---|---|---|
@@ -26,7 +26,7 @@ All three retrieval modes, scored on the same 24 questions about one PDF (CDC's 
 | Unanswerable questions refused | 4 of 4 | 4 of 4 | 4 of 4 |
 | Wrong refusals (of 20 answerable) | 0 | 2 | 9 |
 
-- **Vector is the default** because it scores highest here ([ADR-005](docs/decisions/005-vector-retrieval-by-default.md)).
+- **Vector is the default** because it retrieved the right passage most often ([ADR-005](docs/decisions/005-vector-retrieval-by-default.md)).
 - **Faithfulness isn't comparable across modes.** A refused question makes no claims, so it's left out. The number in brackets is how many questions were scored.
 - **A refusal scores 0 on answer relevancy**, which pulls down the modes that refuse more.
 - **Limits:** one document and a small question set. Vector is the mean of three runs; hybrid and keyword are one run each.
