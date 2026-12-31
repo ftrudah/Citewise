@@ -299,7 +299,7 @@ python evals/hit_rate.py [--misses]                                # unchanged: 
 ## Success criteria
 
 - [ ] `golden.json` holds 20+ questions (at least 3 unanswerable), every one with `type`, and every answerable one with an owner-reviewed `reference`.
-- [ ] `run_evals.py` prints and saves all six metrics plus the refusal rate for vector, and the README has one vector / keyword / hybrid table.
+- [x] `run_evals.py` prints and saves all six metrics plus the refusal rate for vector, and the README has one vector / keyword / hybrid table.
 - [ ] The one-sample smoke test passed, and its measured cost is recorded here.
 - [x] Hand grades of 15–20 answers are compared with the judge, and the agreement is written down ("Hand-grading result").
 - [x] `baseline.json` is committed from three runs, and each threshold in `config.py` sits above the measured spread with its reasoning.
