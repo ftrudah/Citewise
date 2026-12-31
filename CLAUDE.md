@@ -14,14 +14,14 @@ Citewise answers questions about uploaded PDFs, cites the exact passage behind e
   - `embeddings.py` (`embed_documents`, the only Voyage caller), `db.py` (connection and all write SQL) and `ingest.py` (`ingest_pdf`: hash, extract, chunk, embed, insert in one transaction). `Page` carries the PDF's own page `label`, stored in `chunks.page_label`.
   - The ingest spec was finished 2026-12-10: the docent handbook is stored on the live project (1 document, 28 chunks).
   - `embed_query` and `retrieve.py` (`retrieve(query, owner_id, mode, k)`: vector, keyword and hybrid with RRF; all search SQL). Keyword search matches any query term and keeps `-exclusions` (ADR-003).
-  - `evals/golden.json` (11 answerable + 3 unanswerable questions on CDC's public-domain 2021 falls care plan, `data/cdc_coordinated_care_plan_falls_2021.pdf`, stored on the live project) and `evals/hit_rate.py`. Last run: vector 11/11, keyword 6/11, hybrid 10/11.
+  - `evals/golden.json` (20 answerable + 4 unanswerable questions on CDC's public-domain 2021 falls care plan, `data/cdc_coordinated_care_plan_falls_2021.pdf`, stored on the live project) and `evals/hit_rate.py`. Last run on the original 11-question set: vector 11/11, keyword 6/11, hybrid 10/11.
   - The retrieve spec was finished 2026-12-11.
   - `answer.py` (`generate(question, chunks)`: one structured-output call to Claude Haiku 5.5, every quote checked in code by `verify_citations`, one retry when a citation fails; `AnswerError` with fixed messages) and `pipeline.py` (`ask(question, owner_id, mode) -> Result(answer, contexts)`).
   - The answer spec was finished 2026-12-17 and shipped in PR #8 (quotes match on word boundaries, folding only ligatures). Live check: golden q01 gave a verified citation to page 42 and u01 the fixed not-in-the-document message, each for under $0.0005; the citation checker passed both. The retry's thinking-block replay is still untested live.
 - **Scripts:** `scripts/smoke_test.py` checks all three services. `scripts/show_chunks.py` prints a PDF's chunks for review. `scripts/ingest.py` stores one PDF. `scripts/ask.py` prints a cited answer. `evals/hit_rate.py` scores retrieval on the golden set.
 - **Tests:** `tests/test_smoke_test.py`, `test_extract.py`, `test_extract_real_pdfs.py`, `test_chunking.py`, `test_embeddings.py`, `test_ingest.py`, `test_ingest_script.py`, `test_retrieve.py`, `test_hit_rate.py`, `test_answer.py`, `test_pipeline.py` and `test_ask_script.py`.
-- **Eval baseline:** `evals/baseline.json` (three vector runs) and `config.EVAL_ALLOWED_DROP` drive `evals/run_evals.py --gate`. `.github/workflows/evals.yml` runs it in CI; it can't pass until the owner adds the three secrets (T11).
-- **Next:** finish the Evals stage, starting with proving the gate, T11 (spec `docs/specs/evals.md`, tasks `tasks/evals-todo.md`). Build `injection-attacker` and `isolation-tester` at their own build tasks (see "How we work").
+- **Eval baseline:** `evals/baseline.json` (three vector runs) and `config.EVAL_ALLOWED_DROP` drive `evals/run_evals.py --gate`. `.github/workflows/evals.yml` runs it in CI; proven 2026-12-31: a run on `main` passed and a `TOP_K = 1` pull request failed.
+- **Next:** finish the Evals stage, starting with the hybrid and keyword runs for the README table, T12 (spec `docs/specs/evals.md`, tasks `tasks/evals-todo.md`). Build `injection-attacker` and `isolation-tester` at their own build tasks (see "How we work").
 
 Planned interfaces are in the PRD's project structure. Update this file as modules and tests land.
 
