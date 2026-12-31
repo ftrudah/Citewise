@@ -89,11 +89,12 @@ One task per "go". Live tasks state their cost and wait for the owner before any
   - **Done 2026-12-30:** baseline from three runs, drops in `config.py`. The optional fourth `--gate` run wasn't made; T11 covers it.
   - Files: `evals/baseline.json`, `citewise/config.py`
 
-- [ ] **T10: `.github/workflows/evals.yml` (Claude writes; owner adds the three repository secrets)**
+- [x] **T10: `.github/workflows/evals.yml` (Claude writes; owner adds the three repository secrets)**
   - The spec's workflow: `pull_request` with the path filter, weekly `schedule`, `workflow_dispatch`, `permissions: contents: read`, `concurrency` with `cancel-in-progress`, `timeout-minutes: 30`, Python 3.12, `pip install -r requirements-evals.txt`, `pytest`, then the gate with secrets on that step only, `RAGAS_DO_NOT_TRACK` in `env`, results uploaded as an artifact. Actions pinned to full commit SHAs.
   - The owner adds `ANTHROPIC_API_KEY`, `VOYAGE_API_KEY` and `DATABASE_URL` under Settings → Secrets and variables → Actions. Claude never sees them.
   - Verify: `/security-and-hardening` (workflow permissions, secret scope, no `pull_request_target`). The first real run is T11.
   - Files: `.github/workflows/evals.yml`
+  - **Done 2026-12-30:** workflow written; `scripts/**` added to the path filter. Checked with `actionlint` 1.7.12 and offline; no run with keys yet. Secrets not added: leave them until T11, so earlier runs fail before any paid call.
 
 - [ ] **T11: prove the gate (owner; ~$3)**
   - A throwaway branch sets `TOP_K = 1` and opens a PR: the job runs and fails, naming the metrics that dropped. Then the stage's PR (or a no-op PR) passes. Close the throwaway PR without merging.
