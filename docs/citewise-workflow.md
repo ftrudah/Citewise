@@ -16,7 +16,7 @@ phase, "Ask first" boundaries, and source-driven work. It doesn't replace any of
 | 5. Build | One task per "go". Write the test first, then the smallest change. | `superpowers:test-driven-development`, ponytail |
 | 6. Evaluate | Run the stage's checkpoint; from retrieval on, run the golden set | `pytest`, `scripts/smoke_test.py`, the eval harness |
 | 7. Review | Before every commit | `code-review-and-quality` or `ponytail-review`, `/blast-radius`; `/interrogate` for answer and citation work |
-| 8. Ship | After the owner's "go" | no-mistakes with `--skip ci` until CI exists → PR → owner merges |
+| 8. Ship | After the owner's "go" | no-mistakes → PR → owner merges |
 | 9. Lock it in | Update CLAUDE.md "Project state", archive the plan | `/reflect`; `/correct` when a mistake repeats |
 
 ## Stages
@@ -27,7 +27,7 @@ phase, "Ask first" boundaries, and source-driven work. It doesn't replace any of
 | `ingest.py`: hash, embed, store | Embeddings, content hashing, pgvector | Check the Voyage and psycopg docs first; schema changes are "Ask first" |
 | `retrieve.py`: vector, keyword, hybrid (RRF) | Similarity search, full-text search, rank fusion | `/architect`; `/arena` or "use a workflow" to compare variants |
 | `answer.py` + citations | Grounding, citation checking, prompt injection | `/interrogate` plus the adversarial agents below |
-| Evals: golden set, Ragas, CI gate | Faithfulness, recall, hit rate at 5 | The eval harness is the evaluation agent; "use a workflow" to investigate a score drop. Drop `--skip ci` once CI exists. |
+| Evals: golden set, Ragas, CI gate | Faithfulness, recall, hit rate at 5 | The eval harness is the evaluation agent; "use a workflow" to investigate a score drop. |
 | FastAPI + UI + deploy | Serverless limits, connection pooling | `/architect`, then a coding ↔ browser-evaluator loop with `/create-verification-skill` |
 
 ## Adversarial agents (`answer.py`)
