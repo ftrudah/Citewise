@@ -220,7 +220,7 @@ So about **$0.06–0.08 per answerable question** with thinking off, and **$1.30
 | context_precision | 2 | 4,326 | 174 |
 | context_recall | 1 | 3,466 | 117 |
 
-Projected to 5 contexts, that's about **$0.06–0.07 per question and $1.12–1.44 per full run**, under the $2.50 stop line. The high end assumes every chunk is at the 500-token limit and twice the output. The first full run (T8) cost **$1.23**: 220 requests, 486,090 input and 25,582 output tokens. Instructor sends a call up to **4 times** when a reply doesn't parse or is refused (measured 2026-12-21 over a fake transport; `tests/test_judge.py` pins it), so repeated failures would raise the cost. Its error message includes the judge's raw reply, so `run_evals.py` never prints it. T8 compares the real spend with this.
+Projected to 5 contexts, that's about **$0.06–0.07 per question and $1.12–1.44 per full run**, under the $2.50 stop line. The high end assumes every chunk is at the 500-token limit and twice the output. The first full run (T8) cost **$1.23**: 220 requests, 486,090 input and 25,582 output tokens. Instructor sends a call up to **4 times** when a reply doesn't parse or is refused (measured 2026-12-21 over a fake transport; `tests/test_judge.py` pins it), so repeated failures would raise the cost. Its error message includes the judge's raw reply, so `run_evals.py` never prints it.
 
 The stage's paid runs (T8, T9, T11, T12) come to about **$12** at the high end of that range; the plan has the breakdown.
 
