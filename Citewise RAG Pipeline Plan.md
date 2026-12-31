@@ -95,7 +95,7 @@ The eval harness calls the same `ask()` function the API calls, scores every ans
 
 The two deterministic metrics are cheap, repeatable and immune to judge bias, so they anchor the judged ones.
 
-**Judge setup.** Ragas pinned to one version (0.4.x collections metrics, not the deprecated `evaluate()`), Claude Sonnet 5.5 as judge at temperature 0, Voyage for the embeddings that answer relevancy needs. Never change the judge between commits without re-baselining. Hand-grade 15 to 20 answers once and compare with the judge to check it.
+**Judge setup.** Ragas pinned to one version (0.4.x collections metrics, not the deprecated `evaluate()`), Claude Sonnet 5.5 as judge with no sampling parameters, thinking off and effort low, Voyage for the embeddings that answer relevancy needs. Never change the judge between commits without re-baselining. Hand-grade 15 to 20 answers once and compare with the judge to check it.
 
 **CI gate.** A GitHub Actions job runs the harness on each pull request and compares against a committed baseline file. Measure run-to-run noise first (run the baseline three times), then set the failure threshold above that noise.
 
@@ -147,12 +147,12 @@ Seven decisions are settled and four are open, and the main tradeoff of the Supa
 | Embeddings | Made | Voyage 4 series (`voyage-4`), 1024 dimensions |
 | Retrieval | Made | Hybrid search in SQL, merged with RRF |
 | Database | Made | Supabase free plan (Postgres + pgvector), keyword leg uses full-text search; Tiger Data was dropped because its trial credit expires after 30 days |
-| Eval harness | Made | Ragas 0.4.x pinned, Claude Sonnet 5.5 as judge at temperature 0 |
+| Eval harness | Made | Ragas 0.4.x pinned, Claude Sonnet 5.5 as judge, no sampling parameters, thinking off, effort low |
 | Citations | Made | Per-request source labels, quote verified in code |
 | Auth and isolation | Open | Decide in December: Supabase Auth with row-level security, or your own login and token |
 | User interface | Open | Python-only: Streamlit or HTML served by FastAPI; decide once the API works |
 | PDF text extractor | Open | Start with one library, swap only if the extracted text is poor |
-| Ragas embeddings for Voyage | Open | Check whether Ragas supports Voyage directly; otherwise write a small adapter |
+| Ragas embeddings for Voyage | Made | A small adapter in `evals/judge.py` |
 
 **Risks**
 

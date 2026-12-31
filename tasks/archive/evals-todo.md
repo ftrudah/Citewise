@@ -1,6 +1,6 @@
 # Todo: evals (Ragas scores, golden set, CI gate)
 
-Plan: `tasks/evals-plan.md` · Spec: `docs/specs/evals.md` · Previous: `tasks/archive/`
+Plan: `tasks/archive/evals-plan.md` · Spec: `docs/specs/evals.md` · Previous: `tasks/archive/`
 
 One task per "go". Live tasks state their cost and wait for the owner before any paid call.
 
@@ -61,8 +61,8 @@ One task per "go". Live tasks state their cost and wait for the owner before any
   - Files: `evals/run_evals.py`, `tests/test_run_evals.py`
 
 ### Checkpoint B (after T5–T7)
-- [ ] `pytest` passes with no network; the harness runs end to end on fakes.
-- [ ] The owner says go for the paid runs.
+- [x] `pytest` passes with no network; the harness runs end to end on fakes.
+- [x] The owner says go for the paid runs.
 
 - [x] **T7b: decide the retrieval mode before the baseline (Claude measures, owner decides; under $0.01)** (added 2026-12-20)
   - Why: hybrid scored 17/20 and vector 20/20 at 5 on the 24-question set. ADR-003 left "whether hybrid earns its place" to this set, and T8 onward pays for runs in one mode.
@@ -117,7 +117,8 @@ One task per "go". Live tasks state their cost and wait for the owner before any
   - The owner switches no-mistakes from `--skip ci` to running CI.
   - Verify: `/documentation-and-adrs` runs; the full `pytest` passes.
   - Files: `CLAUDE.md`, `docs/PRD.md`, `README.md`, `tasks/`
+  - **Docs done 2026-12-31.** Still the owner's: running CI in no-mistakes.
 
 ### Checkpoint C (done)
 - [ ] Every success criterion in `docs/specs/evals.md` is checked.
-- [ ] Follow-ups recorded: the read-only CI database role, and the switch to option (a) near the project's end.
+- [x] Follow-ups recorded: the read-only CI database role, and the switch to option (a) near the project's end.

@@ -1,6 +1,6 @@
 # Plan: evals (Ragas scores, golden set, CI gate)
 
-Status: approved 2026-12-18 · Spec: `docs/specs/evals.md` (approved 2026-12-18) · Tasks: `tasks/evals-todo.md` · Previous: `tasks/archive/answer-plan.md`
+Status: approved 2026-12-18 · Spec: `docs/specs/evals.md` (approved 2026-12-18) · Tasks: `tasks/archive/evals-todo.md` · Previous: `tasks/archive/answer-plan.md`
 
 ## Overview
 

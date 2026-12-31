@@ -1,6 +1,6 @@
 # Spec: evals (Ragas scores, golden set, CI gate)
 
-Status: approved 2026-12-18 · Last updated: 2026-12-18 · Parent: `docs/PRD.md` · Previous: `docs/specs/answer.md`
+Status: approved 2026-12-18, built 2026-12-31 · Last updated: 2026-12-31 · Parent: `docs/PRD.md` · Previous: `docs/specs/answer.md`
 
 ## Objective
 
@@ -298,14 +298,14 @@ python evals/hit_rate.py [--misses]                                # unchanged: 
 
 ## Success criteria
 
-- [ ] `golden.json` holds 20+ questions (at least 3 unanswerable), every one with `type`, and every answerable one with an owner-reviewed `reference`.
+- [x] `golden.json` holds 20+ questions (at least 3 unanswerable), every one with `type`, and every answerable one with an owner-reviewed `reference`.
 - [x] `run_evals.py` prints and saves all six metrics plus the refusal rate for vector, and the README has one vector / keyword / hybrid table.
-- [ ] The one-sample smoke test passed, and its measured cost is recorded here.
+- [x] The one-sample smoke test passed, and its measured cost is recorded here.
 - [x] Hand grades of 15–20 answers are compared with the judge, and the agreement is written down ("Hand-grading result").
 - [x] `baseline.json` is committed from three runs, and each threshold in `config.py` sits above the measured spread with its reasoning.
 - [x] A deliberately worse PR (e.g. `TOP_K = 1` on a throwaway branch) fails the Actions job, and the normal one passes. (2026-12-31; the passing run was a manual one on `main`.)
-- [ ] `pytest` passes with no network.
-- [ ] ADR-004 (Ragas) is written; CLAUDE.md, the PRD (success criteria, Commands, open questions 2 and 3, the Evals row) and the README are updated, including the PRD's Evals row and the plan's judge setup: "temperature 0" becomes "no sampling parameters, thinking off, effort low".
+- [x] `pytest` passes with no network.
+- [x] ADR-004 (Ragas) is written; CLAUDE.md, the PRD (success criteria, Commands, open questions 2 and 3, the Evals row) and the README are updated, including the PRD's Evals row and the plan's judge setup: "temperature 0" becomes "no sampling parameters, thinking off, effort low".
 - [ ] no-mistakes switches from `--skip ci` to running CI.
 
 ## Risks
