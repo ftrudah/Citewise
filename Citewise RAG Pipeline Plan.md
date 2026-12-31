@@ -138,7 +138,7 @@ The core script comes first because everything else depends on it, and the dates
 
 ## Decisions, open questions and risks
 
-Seven decisions are settled and four are open, and the main tradeoff of the Supabase choice is full-text search instead of true BM25 for the keyword leg.
+Eight decisions are settled and three are open, and the main tradeoff of the Supabase choice is full-text search instead of true BM25 for the keyword leg.
 
 | Decision | Status | Choice or next step |
 | --- | --- | --- |
