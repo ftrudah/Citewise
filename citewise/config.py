@@ -38,7 +38,15 @@ JUDGE_USD_PER_MTOK_INPUT = 2.00  # Sonnet 5.5 list price (2026-12-18), for the c
 JUDGE_USD_PER_MTOK_OUTPUT = 10.00
 EVAL_GATED_METRICS = ("faithfulness", "answer_relevancy", "context_precision", "context_recall")
 # How far each gated score may fall below baseline.json, per metric (hit_rate and citation_validity too).
-EVAL_ALLOWED_DROP: dict[str, float] = {}  # filled in T9 from three runs; --gate refuses to run until then
+# Set 2026-12-30 (T9) from three vector runs. One question of 20 can move a mean by 0.05.
+EVAL_ALLOWED_DROP: dict[str, float] = {
+    "faithfulness": 0.05,  # spread 0.017; one answer losing every claim passes only near the best run, two fail
+    "answer_relevancy": 0.05,  # spread 0.024 counting the T8 run (0.003 over the three baseline runs)
+    "context_precision": 0.05,  # spread 0; allows one question's verdicts to flip
+    "context_recall": 0.05,  # spread 0; one missed question passes, two fail
+    "hit_rate": 0.05,  # spread 0; one question of 20
+    "citation_validity": 0.05,  # spread 0; one bad citation in about 30 passes
+}
 
 # PDF extraction. A crafted font program of a few hundred bytes can cost ~1.3 s and ~160 MB to
 # parse, so repairing broken character maps parses at most this many fonts per PDF

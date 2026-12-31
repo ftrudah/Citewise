@@ -1,0 +1,74 @@
+{
+  "created": "2026-12-31T02:40:16+00:00",
+  "mode": "vector",
+  "judge_model": "claude-sonnet-5-5",
+  "judge_effort": "low",
+  "relevancy_strictness": 3,
+  "embedding_model": "voyage-4",
+  "ragas_version": "0.4.4",
+  "golden_sha256": "a22cf34a1da9cdc97786f8b86dedad04df7753e79e106ca14cac4a27b213dfd7",
+  "n_answerable": 20,
+  "n_unanswerable": 4,
+  "metrics": {
+    "faithfulness": {
+      "runs": [
+        0.9833333333333334,
+        0.9666666666666666,
+        0.9666666666666666
+      ],
+      "mean": 0.9722222222222222,
+      "spread": 0.01666666666666683,
+      "n": 20
+    },
+    "answer_relevancy": {
+      "runs": [
+        0.7774537442963256,
+        0.77559817039242,
+        0.7788505190925747
+      ],
+      "mean": 0.7773008112604401,
+      "spread": 0.0032523487001547835,
+      "n": 20
+    },
+    "context_precision": {
+      "runs": [
+        0.8324999999407015,
+        0.8324999999407015,
+        0.8324999999407015
+      ],
+      "mean": 0.8324999999407016,
+      "spread": 0.0,
+      "n": 20
+    },
+    "context_recall": {
+      "runs": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mean": 1.0,
+      "spread": 0.0,
+      "n": 20
+    },
+    "hit_rate": {
+      "runs": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mean": 1.0,
+      "spread": 0.0,
+      "n": 20
+    },
+    "citation_validity": {
+      "runs": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mean": 1.0,
+      "spread": 0.0,
+      "n": 30
+    }
+  }
+}

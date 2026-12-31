@@ -20,8 +20,8 @@ Citewise answers questions about uploaded PDFs, cites the exact passage behind e
   - The answer spec was finished 2026-12-17 and shipped in PR #8 (quotes match on word boundaries, folding only ligatures). Live check: golden q01 gave a verified citation to page 42 and u01 the fixed not-in-the-document message, each for under $0.0005; the citation checker passed both. The retry's thinking-block replay is still untested live.
 - **Scripts:** `scripts/smoke_test.py` checks all three services. `scripts/show_chunks.py` prints a PDF's chunks for review. `scripts/ingest.py` stores one PDF. `scripts/ask.py` prints a cited answer. `evals/hit_rate.py` scores retrieval on the golden set.
 - **Tests:** `tests/test_smoke_test.py`, `test_extract.py`, `test_extract_real_pdfs.py`, `test_chunking.py`, `test_embeddings.py`, `test_ingest.py`, `test_ingest_script.py`, `test_retrieve.py`, `test_hit_rate.py`, `test_answer.py`, `test_pipeline.py` and `test_ask_script.py`.
-- **Still empty:** `evals/baseline.json`.
-- **Next:** the Evals stage (Ragas, 20+ golden questions, the citation validity metric, the CI gate). Per `docs/citewise-workflow.md`: learn, grill, then spec. Build `injection-attacker` and `isolation-tester` at their own build tasks (see "How we work").
+- **Eval baseline:** `evals/baseline.json` (three vector runs) and `config.EVAL_ALLOWED_DROP` drive `evals/run_evals.py --gate`. The CI job isn't built yet.
+- **Next:** finish the Evals stage, starting with the CI job (spec `docs/specs/evals.md`, tasks `tasks/evals-todo.md`). Build `injection-attacker` and `isolation-tester` at their own build tasks (see "How we work").
 
 Planned interfaces are in the PRD's project structure. Update this file as modules and tests land.
 

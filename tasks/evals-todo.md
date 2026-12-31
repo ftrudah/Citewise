@@ -82,10 +82,11 @@ One task per "go". Live tasks state their cost and wait for the owner before any
   - Write the agreement into the spec (Decisions and Success criteria). A metric the judge gets wrong is changed or taken out of `EVAL_GATED_METRICS`, with the owner.
   - Files: `docs/specs/evals.md`, maybe `citewise/config.py`
 
-- [ ] **T9: three baseline runs, thresholds (owner; ~$4.50)**
+- [x] **T9: three baseline runs, thresholds (owner; ~$4.50)**
   - Run vector three times; `--write-baseline` the three results files into `evals/baseline.json`.
   - Set `EVAL_ALLOWED_DROP` per gated metric at about twice the measured spread, rounded, with a one-line reason each; hit rate at about one question's worth unless its spread says otherwise.
   - Verify: `python evals/run_evals.py --mode vector --gate` against the new baseline passes (a fourth run, ~$1.50; skip it if the owner prefers, since T11 repeats it in CI).
+  - **Done 2026-12-30:** baseline from three runs, drops in `config.py`. The optional fourth `--gate` run wasn't made; T11 covers it.
   - Files: `evals/baseline.json`, `citewise/config.py`
 
 - [ ] **T10: `.github/workflows/evals.yml` (Claude writes; owner adds the three repository secrets)**
