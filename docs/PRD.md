@@ -1,6 +1,6 @@
 # PRD: Citewise v1
 
-Status: draft for review · Owner: Josh · Last updated: 2026-12-17
+Status: draft for review · Owner: Josh · Last updated: 2026-12-31
 Source plan: [Citewise RAG Pipeline Plan](https://claude.ai/artifact/GTWupi9QKBXvpG4Unib5tm). Setup checklist: `SETUP_NEXT_STEPS (1).md`.
 
 ## Objective
@@ -38,7 +38,7 @@ Rerankers, background workers, AWS and Terraform, file types other than PDF, cha
 | Database | Supabase free plan: Postgres + pgvector |
 | Retrieval | Hybrid in SQL: vector leg + keyword leg (`websearch_to_tsquery` with its terms ORed + `ts_rank_cd`, not true BM25; ADR-003), merged with RRF (k = 60). Vector-only is built first. Vector is the default mode for now (ADR-005). |
 | Citations | Per-request labels S1–S5; the model returns quotes, and code verifies each quote appears in the cited chunk |
-| Evals | Ragas (version pinned later), `claude-sonnet-5-5` judge at temperature 0, golden set in `evals/golden.json` |
+| Evals | Ragas 0.4.4 (ADR-004), `claude-sonnet-5-5` judge with no sampling parameters, thinking off and effort low; golden set in `evals/golden.json`; spec `docs/specs/evals.md` |
 | PDF extraction | `pypdf`, with its `crypto` extra (`cryptography`) so AES-encrypted PDFs open (approved 2026-12-03, `docs/decisions/001-cryptography-for-aes-pdfs.md`) and its `fonts` extra (`fontTools`) to repair character maps that split characters in half (approved 2026-12-05, `docs/decisions/002-fonttools-for-broken-character-maps.md`); swap only if the extracted text is poor |
 | Chunking | `langchain-text-splitters` (`RecursiveCharacterTextSplitter`), run once per page so a chunk never crosses a page break (approved 2026-11-22) |
 | Hosting | Vercel website (decided 2026-11-21). The deployed app only queries the database; it never runs schema SQL. |
@@ -63,9 +63,10 @@ python scripts/ask.py "<question>" [--mode vector]   # a cited answer for DEV_OW
 pytest                             # all tests
 pytest tests/test_chunking.py::test_never_crosses_page   # one test
 claude mcp list                    # Supabase MCP shows "✔ Connected"
+pip install -r requirements-evals.txt      # Ragas, only for eval runs
+python evals/run_evals.py [--mode vector] [--gate]   # all metrics on the golden set (paid, over $1 a run)
+python evals/run_evals.py --write-baseline A B C     # baseline.json from three results files (no calls)
 ```
-
-Eval commands get added here as their scripts land.
 
 ## Project structure
 
@@ -80,7 +81,7 @@ citewise/
   retrieve.py     # retrieve(query, owner_id, mode, k) -> list[RetrievedChunk]   (all search SQL)
   answer.py       # generate(question, chunks) -> Answer; verify_citations(raw, chunks)  (only Anthropic caller)
   pipeline.py     # ask(question, owner_id, mode) -> Result   — the single entry point
-evals/            # golden.json, hit_rate.py, run_evals.py, baseline.json
+evals/            # golden.json, hit_rate.py, run_evals.py, judge.py (builds Ragas and the judge), baseline.json
 tests/            # unit tests
 scripts/          # smoke_test.py and other runnable scripts
 supabase/
@@ -127,16 +128,16 @@ def chunk_pages(pages: list[Page]) -> list[Chunk]:
 
 - **Always:** keep `.env.example` in sync with every variable read; keep `owner_id` on every table, filtered by `config.DEV_OWNER_ID` until auth exists; run `pytest` before committing; put schema changes in a `supabase/migrations/` file, write SQL in `db.py` and search SQL in `retrieve.py`.
 - **Ask first:** adding any dependency beyond anthropic, voyageai, psycopg, pypdf, cryptography, fonttools, python-dotenv, pytest, langchain-text-splitters and tokenizers; schema changes; applying SQL to the database (through MCP or otherwise); starting the next setup or build step.
-- **Never:** read, print, echo or commit `.env` or any key; write code before the owner says go; call Voyage or Anthropic outside `embeddings.py` and `answer.py`; run DDL that isn't in a migration file; apply migrations from app code or a Vercel build step; reintroduce Tiger Data or Timescale.
+- **Never:** read, print, echo or commit `.env` or any key; write code before the owner says go; call Voyage or Anthropic outside `embeddings.py` and `answer.py` (one exception: the eval judge in `evals/judge.py`); run DDL that isn't in a migration file; apply migrations from app code or a Vercel build step; reintroduce Tiger Data or Timescale.
 
 ## Success criteria (v1 definition of done)
 
 - [x] One PDF in, a cited answer out, from a plain Python script (`scripts/ask.py`, 2026-12-17)
-- [ ] 20+ golden questions with reference answers, including some the document cannot answer
-- [ ] Vector-only, keyword-only and hybrid retrieval compared on that set, in one table
+- [x] 20+ golden questions with reference answers, including some the document cannot answer
+- [x] Vector-only, keyword-only and hybrid retrieval compared on that set, in one table (README, "Retrieval comparison", 2026-12-31)
 - [x] Every citation machine-checked against the retrieved text (`answer.verify_citations`, 2026-12-17)
-- [ ] Ragas faithfulness, answer relevancy, context precision and context recall on every run
-- [ ] CI fails when a score drops past the threshold
+- [x] Ragas faithfulness, answer relevancy, context precision and context recall on every run
+- [x] CI fails when a score drops past the threshold (proven 2026-12-31)
 - [ ] Two users cannot see each other's documents
 - [ ] Deployed, with a README holding the architecture diagram and the comparison table
 
@@ -155,8 +156,8 @@ def chunk_pages(pages: list[Page]) -> list[Chunk]:
    - **Database connections:** serverless functions usually connect through Supabase's transaction pooler, and psycopg may need prepared statements turned off for that.
    - **Limits:** function request-body size and timeouts may cap PDF upload size and ingestion time.
    - **Compiled packages:** `cryptography` and `cffi` are compiled, and the pinned set needs Python 3.11 or later (`docs/decisions/001-cryptography-for-aes-pdfs.md`). Check that Vercel's Python runtime installs them. `fontTools` adds 23 MB installed and has a pure-Python wheel; check which wheel Vercel picks and how it counts against the function size limit (`docs/decisions/002-fonttools-for-broken-character-maps.md`).
-2. **Dependency allowlist vs `requirements.txt`.** `langchain-text-splitters` (chunking) and `tokenizers` (token counting) were approved 2026-11-22, and `cryptography`, with its dependencies `cffi` and `pycparser`, for AES-encrypted PDFs (2026-12-03), and `fonttools` to repair broken character maps (2026-12-05). Still undecided: `aiohttp`, `aiolimiter` and `tenacity`, which are pinned but not on the allowlist.
-3. Auth approach (Supabase Auth + RLS, or your own login) and Ragas embeddings for Voyage: decided later, per the plan.
+2. **Dependency allowlist vs `requirements.txt`.** `langchain-text-splitters` (chunking) and `tokenizers` (token counting) were approved 2026-11-22, and `cryptography`, with its dependencies `cffi` and `pycparser`, for AES-encrypted PDFs (2026-12-03), and `fonttools` to repair broken character maps (2026-12-05). Resolved 2026-12-18: `aiohttp`, `aiolimiter` and `tenacity` are `voyageai`'s own dependencies, so they're approved with it; `ragas` is approved for eval runs only (`docs/decisions/004-ragas-for-evals.md`).
+3. Auth approach (Supabase Auth + RLS, or your own login): decided later, per the plan. The other half, Ragas embeddings for Voyage, was resolved 2026-12-18 with a small adapter in `evals/judge.py`.
 
 Resolved 2026-11-21: schema migrations live in `supabase/migrations/` and are applied with the Supabase CLI (Option B in the MCP spec). This replaces the setup plan's `sql/` directory for schema files.
 

@@ -14,19 +14,20 @@ Citewise answers questions about uploaded PDFs, cites the exact passage behind e
   - `embeddings.py` (`embed_documents`, the only Voyage caller), `db.py` (connection and all write SQL) and `ingest.py` (`ingest_pdf`: hash, extract, chunk, embed, insert in one transaction). `Page` carries the PDF's own page `label`, stored in `chunks.page_label`.
   - The ingest spec was finished 2026-12-10: the docent handbook is stored on the live project (1 document, 28 chunks).
   - `embed_query` and `retrieve.py` (`retrieve(query, owner_id, mode, k)`: vector, keyword and hybrid with RRF; all search SQL). Keyword search matches any query term and keeps `-exclusions` (ADR-003).
-  - `evals/golden.json` (20 answerable + 4 unanswerable questions on CDC's public-domain 2021 falls care plan, `data/cdc_coordinated_care_plan_falls_2021.pdf`, stored on the live project) and `evals/hit_rate.py`. Last run on the original 11-question set: vector 11/11, keyword 6/11, hybrid 10/11.
+  - `evals/golden.json` (20 answerable + 4 unanswerable questions on CDC's public-domain 2021 falls care plan, `data/cdc_coordinated_care_plan_falls_2021.pdf`, stored on the live project) and `evals/hit_rate.py`. Hit rate at 5: vector 20/20 (2026-12-30), keyword 10/20 and hybrid 17/20 (2026-12-31).
   - The retrieve spec was finished 2026-12-11.
   - `answer.py` (`generate(question, chunks)`: one structured-output call to Claude Haiku 5.5, every quote checked in code by `verify_citations`, one retry when a citation fails; `AnswerError` with fixed messages) and `pipeline.py` (`ask(question, owner_id, mode) -> Result(answer, contexts)`).
   - The answer spec was finished 2026-12-17 and shipped in PR #8 (quotes match on word boundaries, folding only ligatures). Live check: golden q01 gave a verified citation to page 42 and u01 the fixed not-in-the-document message, each for under $0.0005; the citation checker passed both. The retry's thinking-block replay is still untested live.
 - **Scripts:** `scripts/smoke_test.py` checks all three services. `scripts/show_chunks.py` prints a PDF's chunks for review. `scripts/ingest.py` stores one PDF. `scripts/ask.py` prints a cited answer. `evals/hit_rate.py` scores retrieval on the golden set.
-- **Tests:** `tests/test_smoke_test.py`, `test_extract.py`, `test_extract_real_pdfs.py`, `test_chunking.py`, `test_embeddings.py`, `test_ingest.py`, `test_ingest_script.py`, `test_retrieve.py`, `test_hit_rate.py`, `test_answer.py`, `test_pipeline.py` and `test_ask_script.py`.
+- **Tests:** `tests/test_smoke_test.py`, `test_extract.py`, `test_extract_real_pdfs.py`, `test_chunking.py`, `test_embeddings.py`, `test_ingest.py`, `test_ingest_script.py`, `test_retrieve.py`, `test_hit_rate.py`, `test_answer.py`, `test_pipeline.py`, `test_ask_script.py`, `test_judge.py` and `test_run_evals.py`.
 - **Eval baseline:** `evals/baseline.json` (three vector runs) and `config.EVAL_ALLOWED_DROP` drive `evals/run_evals.py --gate`. `.github/workflows/evals.yml` runs it in CI; proven 2026-12-31: a run on `main` passed and a `TOP_K = 1` pull request failed.
-- **Next:** finish the Evals stage, with T13 (spec `docs/specs/evals.md`, tasks `tasks/evals-todo.md`). Build `injection-attacker` and `isolation-tester` at their own build tasks (see "How we work").
+  - The evals spec was finished 2026-12-31: `evals/judge.py` (the only place Ragas and the judge are built), `evals/run_evals.py`, and the mode comparison in the README.
+- **Next:** the app stage: FastAPI endpoints, a minimal UI, per-user isolation and deployment. It has no spec yet, and auth is open (PRD open question 3). Build `injection-attacker` and `isolation-tester` at their own build tasks (see "How we work").
 
 Planned interfaces are in the PRD's project structure. Update this file as modules and tests land.
 
 - **Requirements:** `docs/PRD.md`. It's the source of truth for scope, settled decisions, boundaries and success criteria. Read it before planning work.
-- **Feature specs:** `docs/specs/<feature>.md`, one per feature (so far: `supabase-mcp.md`, `extract-and-chunk.md`, `ingest.md`, `retrieve.md`, `answer.md`). Each feature's plan and task list are in `tasks/`; finished ones move to `tasks/archive/`.
+- **Feature specs:** `docs/specs/<feature>.md`, one per feature (so far: `supabase-mcp.md`, `extract-and-chunk.md`, `ingest.md`, `retrieve.md`, `answer.md`, `evals.md`). Each feature's plan and task list are in `tasks/`; finished ones move to `tasks/archive/`.
 - **Decision records (ADRs):** `docs/decisions/NNN-<title>.md`, numbered in order (first: `001-cryptography-for-aes-pdfs.md`).
 - **Setup progress:** `SETUP_NEXT_STEPS (1).md` (local only). Setup is complete (Steps 1–7, 2026-11-22).
 
@@ -38,7 +39,7 @@ Planned interfaces are in the PRD's project structure. Update this file as modul
 - **Workflow:** `docs/citewise-workflow.md`. Read it at the start of each new stage. Per stage: learn the concept first (`deeptutor` / `/teach`), grill with `interview-me`, then spec → plan → tasks, each approved. Use `/architect` for structural stages (retrieval, API).
 - **Build:** test-first, one task per "go", smallest change. Review with `/blast-radius` before committing, and `/interrogate` for answer and citation work. Also run, without being asked: `/security-and-hardening` for code that handles untrusted input (uploaded PDFs, model output); `/documentation-and-adrs` for a new dependency or a decision worth keeping (ADR in `docs/decisions/`); `/code-simplification` then `/code-review-and-quality` after each step, fixing what they find in the same step. In each step's report, name the skills that ran, with "n/a" and a reason for any that didn't apply.
 - **`answer.py`:** the adversarial agents were decided 2026-12-14. `citation-checker` is in `.claude/agents/`: run it on every change to answering or citations. Build `injection-attacker` and `isolation-tester` at their own build tasks, not before.
-- **Ship:** through no-mistakes with `--skip ci` until CI exists. The repo is public, so PRs must not include screenshots or chat summaries.
+- **Ship:** through no-mistakes. CI is `.github/workflows/evals.yml`, which makes paid calls (about $1.23 a run) on any push to a PR touching its paths. The repo is public, so PRs must not include screenshots or chat summaries.
 
 ## Environment
 
@@ -90,6 +91,7 @@ The owner reviewed `python scripts/show_chunks.py data/docent_handbook_13-14.pdf
 - Store one PDF for `config.DEV_OWNER_ID`: `python scripts/ingest.py data/<file>.pdf`. It calls Voyage and writes to the database; a rerun on the same file embeds and writes nothing. Errors are one line and never show a secret.
 - Score retrieval: `python evals/hit_rate.py [--misses]`. It prints hit rate at 5 for vector, keyword and hybrid over the answerable questions in `evals/golden.json`, embedding each question once (a fraction of a cent). `--misses` lists missed question ids with the page labels retrieved, never chunk text. The golden PDF must be ingested first.
 - Ask a question: `python scripts/ask.py "<question>" [--mode vector|keyword|hybrid]` (default vector, ADR-005) for `config.DEV_OWNER_ID`. It calls Voyage, the database and Claude (about $0.0005 an answer). Model and PDF text print one line per field with controls escaped; errors are one line and never show a secret.
+- Score every metric: `python evals/run_evals.py [--mode vector|keyword|hybrid] [--gate]` (needs `requirements-evals.txt`). It asks all 24 questions and pays the judge, about $1.23 a run. `--write-baseline A B C` rebuilds `evals/baseline.json` from three results files and makes no calls.
 - Check that the database, Voyage and Claude all answer: `python scripts/smoke_test.py`. It makes real API calls (a fraction of a cent), stops at the first failure, and never prints secrets.
 - Check MCP servers: `claude mcp list`
 
