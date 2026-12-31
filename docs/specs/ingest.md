@@ -50,7 +50,7 @@ class Page:
     unreadable: int = 0
 ```
 
-- `extract_pages` gets labels from `_page_labels(reader)`, which takes them from pypdf 7.1.0's `reader.page_labels`, a `list[str]` with one entry per page (checked on the handbook: 30 labels, starting "1", "2", "3"). A reader passed to `extract_pages` therefore needs `.pages`, `.page_labels` and `.root_object`.
+- `extract_pages` gets labels from `_page_labels(reader)`, which takes them from pypdf's `reader.page_labels`, a `list[str]` with one entry per page (checked on the handbook: 30 labels, starting "1", "2", "3"). A reader passed to `extract_pages` therefore needs `.pages`, `.page_labels` and `.root_object`.
 - `label` sits before `text` with no default, so a missing label is an error rather than a silent `""`. Every `Page(...)` call in the tests gets a label, both the keyword ones and the positional ones (`Page(1, "1", "a")`). The fake readers in `tests/test_extract.py` gain a `page_labels` list.
 - `_page_labels` counts the pages first, so a page error still raises. Then `_longest_label_prefix` walks the `/PageLabels` tree; if any `/P` prefix is over `config.MAX_PAGE_LABEL_CHARS`, every page gets its position, so pypdf never copies a long prefix onto every page. Otherwise `page_labels` is read once (pypdf rebuilds it on every access) and paired with `strict=True`: a label over the cap becomes its position, and NUL is removed. A `NotImplementedError` or any `PyPdfError` while reading labels falls back to positions. One long prefix drops the labels of **every** page (blast radius, 2026-12-08); check this on the real PDFs.
 

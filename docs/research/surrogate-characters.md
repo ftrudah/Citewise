@@ -80,7 +80,7 @@ Tested hands-on in a throwaway virtualenv against the A, B and C test PDFs. Clai
 
 | Package | Result | License | Verdict |
 |---|---|---|---|
-| fontTools 4.69.1 | Reads the embedded font's Unicode table. It recovered all 75 characters in the real PDF, combined with pypdf (tested with pypdf 7.2.0; the project pins 7.1.0, which extracts the same 75 halves) | MIT, pure Python, 23 MB installed | The only exact fix found for real broken maps |
+| fontTools 4.69.1 | Reads the embedded font's Unicode table. It recovered all 75 characters in the real PDF, combined with pypdf (tested with pypdf 7.2.0; 7.1.0 extracts the same 75 halves) | MIT, pure Python, 23 MB installed | The only exact fix found for real broken maps |
 | ftfy 6.3.1 | Rejoins pairs; lone halves become "�" | Apache-2.0, pure Python | Same as the stdlib; rejoining can be wrong (see above) |
 | pypdfium2 5.15.2 | Got the synthetic case A right; on the real PDF it recovered only 4 of 75 math letters, and the rest were missing (e.g. the 𝑥 in "(𝑥 − 3)") | BSD-3/Apache-2.0, 5.4 MB wheel | Not a fix: silent loss |
 | pdfminer.six, pdfplumber | Dropped the character or emitted `(cid:N)` | MIT | No better than pypdf |
