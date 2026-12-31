@@ -114,7 +114,7 @@ def write_baseline(results: list[dict]) -> dict: ...  # mean and spread per metr
 - A judge error prints the question id and the exception type, never its message.
 
 **As built (T7, 2026-12-28):**
-- `config.EVAL_ALLOWED_DROP` is empty until T9, and `--gate` exits 2 while a gated metric has no entry.
+- `--gate` exits 2 while a gated metric has no entry in `config.EVAL_ALLOWED_DROP` (filled in T9).
 - `--gate` checks `baseline.json` before the first call: missing, measured differently, or without a finite score for a gated metric exits 2.
 - A drop of exactly the allowed amount passes (1e-9 tolerance for floating point). A gated score that's missing fails.
 - `--write-baseline` needs three complete results files from different runs that agree on every field under "Baseline compatibility", with every metric scored. It overwrites `baseline.json`.
@@ -194,6 +194,25 @@ One vector run (2026-12-29): faithfulness 0.99, answer relevancy 0.76, context p
 - q03 was "partly" because the answer doesn't list the three questions it refers to. Its claims are all on the cited page, so this is completeness, which no answer metric here measures.
 - **Not tested:** no answer was judged unfaithful by the owner, so this only tests for false alarms (one mild one, q18), not whether the judge catches unsupported claims. The only evidence for that is T4's one planted claim.
 - **Decision (owner):** all four metrics stay gated. Revisit answer relevancy at T9, once three runs show its spread.
+
+## Baseline and thresholds (T9, 2026-12-30)
+
+Three vector runs, $3.69 in total. All scored 20 questions, with no wrong refusals.
+
+| Metric | Runs | Mean | Spread | Allowed drop |
+|---|---|---|---|---|
+| Faithfulness | 0.983, 0.967, 0.967 | 0.972 | 0.017 | 0.05 |
+| Answer relevancy | 0.778, 0.776, 0.779 | 0.777 | 0.003 | 0.05 |
+| Context precision | 0.833 ×3 | 0.833 | 0 | 0.05 |
+| Context recall | 1.000 ×3 | 1.000 | 0 | 0.05 |
+| Hit rate | 1.000 ×3 | 1.000 | 0 | 0.05 |
+| Citation validity | 1.000 ×3 | 1.000 | 0 | 0.05 |
+
+- **Not simply twice the spread** (owner): a zero spread would allow no drop at all, and one question of 20 can move a mean by 0.05. Relevancy's three runs sat unusually close: the T8 run (same settings, hand-graded) scored 0.755, which a drop of 0.02 would have failed. Over all four runs the spread is 0.024, and twice that is 0.05. At 0.05 one wrong refusal no longer fails on relevancy; the fewer-questions check on faithfulness still catches it.
+- **Answer relevancy stays gated.** Its mean is repeatable; that doesn't show it's right (see the hand-grading result).
+- **The fewer-questions rule is unchanged:** no refusals in 60 answers.
+- **Open:** q10's faithfulness was 0.50 in two runs, though the T8 answer was graded faithful and scored 1.00. Answers aren't saved, so whether the answer or the judge changed is unknown.
+- Three runs give a rough idea of the noise. Revisit the numbers if the gate fails on changes that shouldn't matter.
 
 ## Cost
 
@@ -280,7 +299,7 @@ python evals/hit_rate.py [--misses]                                # unchanged: 
 - [ ] `run_evals.py` prints and saves all six metrics plus the refusal rate for vector, and the README has one vector / keyword / hybrid table.
 - [ ] The one-sample smoke test passed, and its measured cost is recorded here.
 - [x] Hand grades of 15–20 answers are compared with the judge, and the agreement is written down ("Hand-grading result").
-- [ ] `baseline.json` is committed from three runs, and each threshold in `config.py` sits above the measured spread with its reasoning.
+- [x] `baseline.json` is committed from three runs, and each threshold in `config.py` sits above the measured spread with its reasoning.
 - [ ] A deliberately worse PR (e.g. `TOP_K = 1` on a throwaway branch) fails the Actions job, and the normal one passes.
 - [ ] `pytest` passes with no network.
 - [ ] ADR-004 (Ragas) is written; CLAUDE.md, the PRD (success criteria, Commands, open questions 2 and 3, the Evals row) and the README are updated, including the PRD's Evals row and the plan's judge setup: "temperature 0" becomes "no sampling parameters, thinking off, effort low".
