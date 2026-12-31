@@ -45,7 +45,7 @@ Settled in the 2026-12-18 grill (owner-approved restate), unless marked **derive
 | CI access (owner, grill Q2) | Live run: `ANTHROPIC_API_KEY`, `VOYAGE_API_KEY` and `DATABASE_URL` as GitHub Actions secrets against the live Supabase project. GitHub passes no secrets to runs from forks; the owner is the only contributor. |
 | Paused database (owner, grill Q2) | The first database error at connect time exits with one line: `database unreachable — a free Supabase project pauses after a week idle; resume it, then re-run`. Never a silent skip. |
 | Weekly run (owner, grill Q2) | `schedule` once a week plus `workflow_dispatch`. In a public repository GitHub disables scheduled workflows after 60 days with no repository activity, which matches the project's shelf life. Turning it off on purpose is one click in the Actions tab. |
-| Hand-grading (owner, grill Q6) | In this stage, before the baseline is committed. The owner grades 15–20 answers from one run; the agreement per metric is written down, and a metric the judge gets wrong can be changed or left out of the gate. |
+| Hand-grading (owner, grill Q6) | In this stage, before the baseline is committed. The owner grades 15–20 answers from one run; the agreement per metric is written down, and a metric the judge gets wrong can be changed or left out of the gate. Done 2026-12-30; all four stay gated (see "Hand-grading result"). |
 | Dependencies (owner, grill Q8) | `ragas==0.4.4` is approved as one decision in ADR-004, and it pulls in what it needs. **Correction to the grill:** `aiohttp`, `aiolimiter` and `tenacity` aren't stray pins. `pip show` lists `voyageai` as requiring all three, and `langchain-core` requires `tenacity` too. They're approved transitively with `voyageai`, which settles PRD open question 2 without removing them. Ragas and its own dependencies are pinned in a new `requirements-evals.txt` that starts with `-r requirements.txt` (owner, 2026-12-18). CI and eval runs install it; the deployed app installs only `requirements.txt`, so the Vercel function stays small. |
 | Ragas analytics | Ragas posts usage data to `https://t.explodinggradients.com` unless `RAGAS_DO_NOT_TRACK=true` (`ragas/_analytics.py`). `evals/judge.py` sets it before importing Ragas, and the workflow sets it in `env`. **Derived.** |
 | Golden set growth | 20 answerable + 4 unanswerable = 24, up from 11 + 3. Each new answerable entry gets `type` `paraphrased` or `keyword-heavy`; each unanswerable gets `unanswerable`. Claude drafts, and the owner reviews every question and reference. **Derived:** 24, because judge cost grows with each answerable question. One PDF, the CDC report, for this stage (owner, 2026-12-18): no second document, so `golden.json` keeps its single `source` and `hit_rate.py` is unchanged. The docent handbook stays in the database as a distractor. |
@@ -182,6 +182,19 @@ jobs:
 - A path filter that skips the workflow leaves a required check "Pending", so this job is **not** made a required status check. A failing run is what the reviewer sees. **Derived.**
 - Action versions get pinned when the plan writes the file.
 
+## Hand-grading result (T8, 2026-12-30)
+
+One vector run (2026-12-29): faithfulness 0.99, answer relevancy 0.76, context precision 0.83, context recall 1.00, hit rate 1.00, citation validity 1.00 (32 citations), all 4 unanswerables refused. The owner graded all 20 answers without seeing the judge's per-question scores. Context precision and recall weren't hand-graded.
+
+| Metric | Owner | Judge | Agreement |
+|---|---|---|---|
+| Faithfulness | 19 yes, 1 partly (q03) | 1.00 on 19, 0.88 on q18 | 18/20, counting "yes" as 1.00. q03: owner partly, judge 1.00. q18: owner yes, judge 0.88. |
+| Answer relevancy | 19 yes, 1 partly (q04) | 0.33–0.98 | Not a percentage: no pass mark is defined. q04 scored 0.59, but q02 (0.43) and q03 (0.33) scored lower and were graded yes. **Unconfirmed.** |
+
+- q03 was "partly" because the answer doesn't list the three questions it refers to. Its claims are all on the cited page, so this is completeness, which no answer metric here measures.
+- **Not tested:** no answer was judged unfaithful by the owner, so this only tests for false alarms (one mild one, q18), not whether the judge catches unsupported claims. The only evidence for that is T4's one planted claim.
+- **Decision (owner):** all four metrics stay gated. Revisit answer relevancy at T9, once three runs show its spread.
+
 ## Cost
 
 Prices: Sonnet 5.5 $2 / $10 per MTok in / out; Haiku 5.5 $0.10 / $0.50 (pricing page, 2026-12-18).
@@ -207,7 +220,7 @@ So about **$0.06–0.08 per answerable question** with thinking off, and **$1.30
 | context_precision | 2 | 4,326 | 174 |
 | context_recall | 1 | 3,466 | 117 |
 
-Projected to 5 contexts, that's about **$0.06–0.07 per question and $1.12–1.44 per full run**, under the $2.50 stop line. The high end assumes every chunk is at the 500-token limit and twice the output. Instructor sends a call up to **4 times** when a reply doesn't parse or is refused (measured 2026-12-21 over a fake transport; `tests/test_judge.py` pins it), so repeated failures would raise the cost. Its error message includes the judge's raw reply, so `run_evals.py` never prints it. T8 compares the real spend with this.
+Projected to 5 contexts, that's about **$0.06–0.07 per question and $1.12–1.44 per full run**, under the $2.50 stop line. The high end assumes every chunk is at the 500-token limit and twice the output. The first full run (T8) cost **$1.23**: 220 requests, 486,090 input and 25,582 output tokens. Instructor sends a call up to **4 times** when a reply doesn't parse or is refused (measured 2026-12-21 over a fake transport; `tests/test_judge.py` pins it), so repeated failures would raise the cost. Its error message includes the judge's raw reply, so `run_evals.py` never prints it.
 
 The stage's paid runs (T8, T9, T11, T12) come to about **$12** at the high end of that range; the plan has the breakdown.
 
@@ -266,7 +279,7 @@ python evals/hit_rate.py [--misses]                                # unchanged: 
 - [ ] `golden.json` holds 20+ questions (at least 3 unanswerable), every one with `type`, and every answerable one with an owner-reviewed `reference`.
 - [ ] `run_evals.py` prints and saves all six metrics plus the refusal rate for vector, and the README has one vector / keyword / hybrid table.
 - [ ] The one-sample smoke test passed, and its measured cost is recorded here.
-- [ ] Hand grades of 15–20 answers are compared with the judge, and the agreement is written down.
+- [x] Hand grades of 15–20 answers are compared with the judge, and the agreement is written down ("Hand-grading result").
 - [ ] `baseline.json` is committed from three runs, and each threshold in `config.py` sits above the measured spread with its reasoning.
 - [ ] A deliberately worse PR (e.g. `TOP_K = 1` on a throwaway branch) fails the Actions job, and the normal one passes.
 - [ ] `pytest` passes with no network.
