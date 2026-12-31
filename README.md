@@ -33,7 +33,7 @@ All three retrieval modes, scored on the same 24 questions about one PDF (CDC's 
 
 ## Stack
 
-Python 3.12 · Anthropic SDK · Voyage AI · Supabase (Postgres + pgvector) · psycopg 3 · pypdf · pytest · hosted on Vercel
+Python 3.12 · Anthropic SDK · Voyage AI · Supabase (Postgres + pgvector) · psycopg 3 · pypdf · pytest · Vercel hosting (planned)
 
 ## Setup
 
@@ -55,7 +55,7 @@ supabase link --project-ref <your-project-ref>
 supabase db push --remote   # applies everything in supabase/migrations/
 ```
 
-The hosted site runs on Vercel against its own Supabase project. You only need these steps when running a clone.
+The planned hosted site will run on Vercel against its own Supabase project. You only need these steps when running a clone.
 
 On the Supabase free plan, the project pauses after a week of inactivity and has no automatic backups. The schema files and ingestion script in this repo are enough to rebuild it.
 

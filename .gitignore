@@ -7,3 +7,6 @@ __pycache__/
 data/
 evals/results/
 CLAUDE.local.md
+
+# Personal setup checklist, kept local
+SETUP_NEXT_STEPS (1).md

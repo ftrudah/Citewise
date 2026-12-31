@@ -100,4 +100,4 @@ There is no linter, formatter, or build step configured yet.
 ## Repo hygiene
 
 - `.gitignore` excludes `.env`, `.venv/`, `__pycache__/`, `*.pyc`, `.pytest_cache/`, `.DS_Store`, `data/` (PDFs) and `CLAUDE.local.md` (personal notes, e.g. the private plan link), and none of them are tracked. `.env` holds real secrets: never read, print or commit it.
-- `SETUP_NEXT_STEPS (1).md` stays local and isn't committed, by the owner's choice.
+- `SETUP_NEXT_STEPS (1).md` stays local and is git-ignored, by the owner's choice. It was tracked until 2026-12-31, so older commits still hold it.
