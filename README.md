@@ -4,7 +4,7 @@ Citewise answers questions about PDFs you upload, cites the exact passage behind
 
 > Status: in progress. Ingestion works (`python scripts/ingest.py data/<file>.pdf` stores one PDF), and so does retrieval: vector, keyword and hybrid search, scored with `python evals/hit_rate.py`. Cited answers work too (`python scripts/ask.py "<question>"`). `python evals/run_evals.py` scores the golden set with the full metrics. Its `--gate` flag compares a run with the committed baseline; a CI job runs the gate. The three retrieval modes are compared [below](#retrieval-comparison). See [docs/PRD.md](docs/PRD.md) for scope and the definition of done.
 
-## How it works (planned)
+## How it works
 
 1. **Ingest.** A PDF is hashed (so the same file is never stored twice), its text is extracted per page, chunked within pages, embedded with Voyage `voyage-4`, and stored in Supabase Postgres with pgvector.
 2. **Retrieve.** A question is matched against the chunks by vector search, Postgres full-text search, or a hybrid of the two merged with Reciprocal Rank Fusion. A golden question set scores each mode.
