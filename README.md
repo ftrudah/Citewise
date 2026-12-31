@@ -11,6 +11,26 @@ Citewise answers questions about PDFs you upload, cites the exact passage behind
 3. **Answer.** Claude Haiku 5.5 answers from the top 5 chunks only, citing each one by label with a supporting quote. Code checks that every quote really appears, word for word, in the cited chunk.
 4. **Evaluate.** A golden question set is scored with Ragas (Claude Sonnet 5.5 as judge) plus two checks that need no LLM: hit rate at 5 and citation validity. CI fails if scores drop.
 
+## Retrieval comparison
+
+All three retrieval modes, scored on the same 24 questions about one PDF (CDC's 2021 falls care plan) on 2026-12-31. 20 are answerable and 4 aren't. Higher is better, except for wrong refusals.
+
+| Metric | Vector (default) | Hybrid | Keyword |
+|---|---|---|---|
+| Hit rate at 5 | 1.00 | 0.85 | 0.50 |
+| Context precision | 0.83 | 0.64 | 0.44 |
+| Context recall | 1.00 | 0.85 | 0.55 |
+| Answer relevancy | 0.78 | 0.70 | 0.39 |
+| Faithfulness (answered questions only) | 0.97 (20) | 1.00 (18) | 1.00 (11) |
+| Citation validity | 1.00 | 1.00 | 1.00 |
+| Unanswerable questions refused | 4 of 4 | 4 of 4 | 4 of 4 |
+| Wrong refusals (of 20 answerable) | 0 | 2 | 9 |
+
+- **Vector is the default** because it scores highest here ([ADR-005](docs/decisions/005-vector-retrieval-by-default.md)).
+- **Faithfulness isn't comparable across modes.** A refused question makes no claims, so it's left out. The number in brackets is how many questions were scored.
+- **A refusal scores 0 on answer relevancy**, which pulls down the modes that refuse more.
+- **Limits:** one document and a small question set. Vector is the mean of three runs; hybrid and keyword are one run each.
+
 ## Stack
 
 Python 3.12 · Anthropic SDK · Voyage AI · Supabase (Postgres + pgvector) · psycopg 3 · pypdf · pytest · hosted on Vercel
