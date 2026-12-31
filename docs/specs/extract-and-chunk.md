@@ -23,7 +23,7 @@ This covers the plan's ingestion steps 2 and 3: "Extract text per page" and "Chu
 |---|---|
 | Chunking library | `langchain-text-splitters` 1.1.3, `RecursiveCharacterTextSplitter` (approved 2026-11-22) |
 | Token counting | Voyage's own `voyage-4` tokenizer, loaded locally with `tokenizers` (approved 2026-11-22) |
-| PDF extractor | `pypdf` 7.1.0, `extraction_mode="plain"`; swap only if the text is poor (PRD) |
+| PDF extractor | `pypdf` (pinned in `requirements.txt`), `extraction_mode="plain"`; swap only if the text is poor (PRD) |
 | Encrypted PDFs | pypdf's `crypto` extra (`cryptography`) for AES; PDFs that need a password to open stay unsupported (approved 2026-12-03, `docs/decisions/001-cryptography-for-aes-pdfs.md`) |
 | Broken character maps | pypdf's `fonts` extra (`fontTools`) repairs map entries that give a glyph half a character, from the embedded font's own table; halves left over become labels such as `[math letter or digit]` and are counted per page (approved 2026-12-05, `docs/decisions/002-fonttools-for-broken-character-maps.md`) |
 
