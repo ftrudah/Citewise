@@ -179,7 +179,7 @@ def test_hybrid_with_no_keyword_matches_returns_the_vector_order(fakes, keyword_
     _, keyword_rows = keyword_leg
     keyword_rows.clear()  # as for a stopword-only query
 
-    result = retrieve.retrieve("what is it", OWNER, "hybrid", embed=embed, connect=connect)
+    result = retrieve.retrieve("what is it", OWNER, "hybrid", embed=embed, connect=connect, k=5)
 
     assert ids(result) == ids(vector_rows)
     assert [c.score for c in result] == pytest.approx([1 / 61, 1 / 62])
