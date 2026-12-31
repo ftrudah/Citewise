@@ -52,6 +52,10 @@ In `requirements.txt`, pin `pypdf[crypto]==7.1.0`, so the file says why `cryptog
 - **Open (owner):** pypdf decrypts owner-password PDFs without checking their permission flags. Citewise will therefore extract, store and quote text from a PDF whose author disallowed copying. Whether to refuse such PDFs is undecided.
 - `cryptography` is a security library. Nothing in the repo updates dependencies automatically yet, so check for new releases when updating `requirements.txt`.
 
+## Update 2026-12-30: pypdf 7.2.0
+
+The pin moved from 7.1.0 to 7.2.0 for GHSA-vxwm-8m4v-3m2w (crafted character maps using excessive memory, https://github.com/advisories/GHSA-vxwm-8m4v-3m2w). The decision is unchanged: 7.2.0's metadata still requires `cryptography>=43` for the `crypto` extra, and no other pin moved. The versions above are what was decided at the time.
+
 ## Sources
 
 - pypdf installation guide, "Optional dependencies": https://pypdf.readthedocs.io/en/stable/user/installation.html

@@ -102,6 +102,12 @@ In `requirements.txt`, pin `pypdf[crypto,fonts]==7.1.0` and `fonttools==4.69.1`.
 - With the real PDFs present, `pytest` takes about 8 s instead of under 1 s, mostly the 69-page control.
 - **Unverified:** whether Vercel's Python build picks the compiled or the pure-Python wheel, and how 23 MB counts against its function size limit. Tracked in PRD open question 1.
 
+## Update 2026-12-30: pypdf 7.2.0
+
+The pin moved from 7.1.0 to 7.2.0 for GHSA-vxwm-8m4v-3m2w (https://github.com/advisories/GHSA-vxwm-8m4v-3m2w). The repair still applies: on 7.2.0, `parse_bfchar` still decodes with `errors="surrogatepass"` and a later entry still replaces an earlier one, and the real-PDF tests pass. No other pin moved. The versions above are what was decided at the time.
+
+Text extracted from the five local PDFs is identical to 7.1.0's except for spacing on three pages of the CDC golden PDF. The owner accepted that without re-ingesting or re-baselining.
+
 ## Sources
 
 - ISO 32000-1:2008 (Adobe's free copy): https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf. Sections used:

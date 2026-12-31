@@ -26,7 +26,7 @@ def extract_pages(path: str | Path, reader_factory=PdfReader) -> list[Page]:
 
     `reader_factory(path)` must return an object with `.pages`, each page having
     `.extract_text(**kwargs) -> str`; `.page_labels`, one string per page; and `.root_object`,
-    whose `.get("/PageLabels")` gives the label tree or None (pypdf 7.1.0's PdfReader by default).
+    whose `.get("/PageLabels")` gives the label tree or None (pypdf 7.2.0's PdfReader by default).
 
     Some PDFs map a glyph to half of a two-part (UTF-16 surrogate) character, which the
     tokenizer rejects. Those pages are repaired from the embedded font's own character table
@@ -65,7 +65,7 @@ def _page_labels(reader) -> list[str]:
         if _longest_label_prefix(reader) > config.MAX_PAGE_LABEL_CHARS:
             return positions
         labels = reader.page_labels
-    # pypdf 7.1.0: NotImplementedError for a /Kids tree nested 100 deep (e.g. a self-loop);
+    # pypdf 7.2.0: NotImplementedError for a /Kids tree nested 100 deep (e.g. a self-loop);
     # PyPdfError such as LimitReachedError for a label object too big to parse.
     except (NotImplementedError, PyPdfError):
         return positions
@@ -78,9 +78,11 @@ def _page_labels(reader) -> list[str]:
 def _longest_label_prefix(reader) -> int:
     """Length of the longest /P prefix in the /PageLabels tree, found without building a label.
 
-    pypdf's page_labels copies a prefix onto every page it covers, so one long prefix in a small
-    PDF can cost gigabytes before any label reaches us. Each object is visited once (by its
-    object number), so a tree that refers back to itself still ends.
+    pypdf's page_labels builds prefix + number for every page before checking its length, and puts
+    the prefix in a warning when it rejects the label, so one long prefix in a small PDF costs that
+    work on every page. (7.2.0 drops labels over 512 characters, so they no longer pile up in
+    memory.) Each object is visited once (by its object number), so a tree that refers back to
+    itself still ends.
     """
     longest, seen = 0, set()
     stack = [reader.root_object.get("/PageLabels")]
@@ -224,7 +226,7 @@ def _add_entries(font, fixes: dict[int, str]) -> None:
     """Append a bfchar block with the fixes to the font's ToUnicode map, in memory only.
 
     pypdf reads bfchar blocks wherever they appear and a later entry replaces an earlier one
-    (`parse_bfchar` in pypdf/_cmap.py, 7.1.0). A new stream object sidesteps the old one's filters.
+    (`parse_bfchar` in pypdf/_cmap.py, 7.2.0). A new stream object sidesteps the old one's filters.
     """
     entries = b"".join(
         b"<%04X> <%s>\n" % (code, character.encode("utf-16-be").hex().upper().encode())

@@ -87,7 +87,7 @@ class SelfLoopLabelsReader:
 
     @property
     def page_labels(self):
-        # What pypdf 7.1.0 raises for a /PageLabels /Kids tree whose kid is its own kid.
+        # What pypdf 7.2.0 raises for a /PageLabels /Kids tree whose kid is its own kid.
         raise NotImplementedError("Too deep nesting is not supported.")
 
 

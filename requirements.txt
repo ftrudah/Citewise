@@ -47,7 +47,7 @@ pycparser==3.12
 pydantic==2.14.3
 pydantic_core==2.50.4
 Pygments==2.21.0
-pypdf[crypto,fonts]==7.1.0
+pypdf[crypto,fonts]==7.2.0
 pytest==9.2.0
 python-dotenv==1.2.4
 PyYAML==6.0.3
