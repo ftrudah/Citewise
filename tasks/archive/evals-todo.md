@@ -111,14 +111,14 @@ One task per "go". Live tasks state their cost and wait for the owner before any
 
 ## Phase 4: lock it in
 
-- [ ] **T13: docs, archive, CI on (Claude, then owner)**
+- [x] **T13: docs, archive, CI on (Claude, then owner)**
   - CLAUDE.md "Project state" and Commands; PRD (Evals row: "no sampling parameters, thinking off, effort low"; success criteria checked off; Commands; open questions 2 and 3 resolved); the plan doc's judge setup; README.
   - Move `tasks/evals-plan.md` and `tasks/evals-todo.md` to `tasks/archive/`.
   - The owner switches no-mistakes from `--skip ci` to running CI.
   - Verify: `/documentation-and-adrs` runs; the full `pytest` passes.
   - Files: `CLAUDE.md`, `docs/PRD.md`, `README.md`, `tasks/`
-  - **Docs done 2026-12-31.** Still the owner's: running CI in no-mistakes.
+  - **Docs done 2026-12-31.** CI step on in no-mistakes from PR #22.
 
 ### Checkpoint C (done)
-- [ ] Every success criterion in `docs/specs/evals.md` is checked.
+- [x] Every success criterion in `docs/specs/evals.md` is checked.
 - [x] Follow-ups recorded: the read-only CI database role, and the switch to option (a) near the project's end.

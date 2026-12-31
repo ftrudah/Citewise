@@ -1,7 +1,7 @@
 # PRD: Citewise v1
 
 Status: draft for review · Owner: Josh · Last updated: 2026-12-31
-Source plan: [Citewise RAG Pipeline Plan](https://claude.ai/artifact/GTWupi9QKBXvpG4Unib5tm). Setup checklist: `SETUP_NEXT_STEPS (1).md`.
+Source plan: `Citewise RAG Pipeline Plan.md`.
 
 ## Objective
 
