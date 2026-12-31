@@ -152,7 +152,7 @@ It prints no chunk text and no model text. One exception (owner, 2026-12-18, at 
 ```yaml
 on:
   pull_request:
-    paths: ["citewise/**", "evals/**", "requirements*.txt", ".github/workflows/evals.yml"]
+    paths: ["citewise/**", "evals/**", "scripts/**", "requirements*.txt", ".github/workflows/evals.yml"]
   schedule:
     - cron: "0 14 * * 1"          # weekly, Monday 14:00 UTC
   workflow_dispatch:
@@ -168,19 +168,22 @@ jobs:
     env:
       RAGAS_DO_NOT_TRACK: "true"
     steps:
-      # checkout, setup-python 3.12, pip install -r requirements-evals.txt, pytest, then:
+      # checkout (persist-credentials: false), setup-python 3.12, pip install -r requirements-evals.txt, pytest, then:
       - run: python evals/run_evals.py --mode vector --gate
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           VOYAGE_API_KEY: ${{ secrets.VOYAGE_API_KEY }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-      # upload evals/results/*.json as an artifact, if: always()
+      # upload evals/results/*.json as an artifact (kept 14 days), if: always()
 ```
 
 - Pull requests run `--gate`. The weekly and manual runs also pass `--gate` (so a drift fails loudly), and under option (a) they add a second, plain run step so all four Ragas metrics are still scored weekly.
 - Secrets go only to the step that needs them. `pull_request`, never `pull_request_target`, so a fork's code never runs with the secrets.
 - A path filter that skips the workflow leaves a required check "Pending", so this job is **not** made a required status check. A failing run is what the reviewer sees. **Derived.**
-- Action versions get pinned when the plan writes the file.
+- `scripts/**` triggers the gate because `run_evals.py` imports from it. `supabase/migrations/**` doesn't: the gate tests the live schema, not the pull request's.
+- Actions are pinned to full commit SHAs, each from that action's own release tag. The file is the source of truth for the versions.
+- With no secrets set, the gate step exits 1 at `ANTHROPIC_API_KEY is not set`, before any paid call. Once they are set, every push to a pull request that matches the paths pays for a run.
+- The artifact is public. It holds no chunk or answer text, but a page label from another document of the same owner carries that filename (accepted by the owner, 2026-12-30).
 
 ## Hand-grading result (T8, 2026-12-30)
 

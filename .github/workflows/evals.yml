@@ -1,0 +1,44 @@
+name: evals
+
+# Each run with the three secrets set makes paid API calls. Spec: docs/specs/evals.md.
+# pull_request, never pull_request_target: a fork's code must not run with the secrets.
+on:
+  pull_request:
+    paths: ["citewise/**", "evals/**", "scripts/**", "requirements*.txt", ".github/workflows/evals.yml"]
+  schedule:
+    - cron: "0 14 * * 1"  # weekly, Monday 14:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evals-${{ github.ref }}
+  cancel-in-progress: true  # a newer push stops paying for the older run
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RAGAS_DO_NOT_TRACK: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-evals.txt
+      - run: pytest
+      - run: python evals/run_evals.py --mode vector --gate
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          VOYAGE_API_KEY: ${{ secrets.VOYAGE_API_KEY }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always()
+        with:
+          name: eval-results-${{ github.run_attempt }}
+          path: evals/results/*.json
+          retention-days: 14
