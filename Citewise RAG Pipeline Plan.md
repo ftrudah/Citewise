@@ -124,7 +124,7 @@ evals/
 tests/            # unit tests for chunking, RRF merge, citation verification
 ```
 
-The rule that keeps this honest: SQL lives only in `db.py` (writes) and `retrieve.py` (search), and nothing outside `embeddings.py` and `answer.py` talks to Voyage or Anthropic. That makes the database, embedding model and generator swappable one file at a time.
+The rule that keeps this honest: SQL lives only in `db.py` (writes) and `retrieve.py` (search), and nothing outside `embeddings.py` and `answer.py` talks to Voyage or Anthropic (one exception: the eval judge in `evals/judge.py` calls Anthropic through Ragas). That makes the database, embedding model and generator swappable one file at a time.
 
 ## Milestones and schedule
 
