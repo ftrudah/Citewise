@@ -22,7 +22,7 @@ Citewise answers questions about uploaded PDFs, cites the exact passage behind e
 - **Tests:** `tests/test_smoke_test.py`, `test_extract.py`, `test_extract_real_pdfs.py`, `test_chunking.py`, `test_embeddings.py`, `test_ingest.py`, `test_ingest_script.py`, `test_retrieve.py`, `test_hit_rate.py`, `test_answer.py`, `test_pipeline.py`, `test_ask_script.py`, `test_judge.py` and `test_run_evals.py`.
 - **Eval baseline:** `evals/baseline.json` (three vector runs) and `config.EVAL_ALLOWED_DROP` drive `evals/run_evals.py --gate`. `.github/workflows/evals.yml` runs it in CI; proven 2026-12-31: a run on `main` passed and a `TOP_K = 1` pull request failed.
   - The evals spec was finished 2026-12-31: `evals/judge.py` (the only place Ragas and the judge are built), `evals/run_evals.py`, and the mode comparison in the README.
-- **Next:** the app stage: FastAPI endpoints, a minimal UI, per-user isolation and deployment. It has no spec yet, and auth is open (PRD open question 3). Build `injection-attacker` and `isolation-tester` at their own build tasks (see "How we work").
+- **Next:** the app stage: FastAPI endpoints, a minimal UI, per-user isolation and deployment. It has no spec yet, and auth is open (PRD open question 3). Reranking is a later stage, after January 10 (PRD, "Planned after January 10"). Build `injection-attacker` and `isolation-tester` at their own build tasks (see "How we work").
 
 Planned interfaces are in the PRD's project structure. Update this file as modules and tests land.
 
@@ -39,7 +39,7 @@ Planned interfaces are in the PRD's project structure. Update this file as modul
 - **Workflow:** `docs/citewise-workflow.md`. Read it at the start of each new stage. Per stage: learn the concept first (`deeptutor` / `/teach`), grill with `interview-me`, then spec → plan → tasks, each approved. Use `/architect` for structural stages (retrieval, API).
 - **Build:** test-first, one task per "go", smallest change. Review with `/blast-radius` before committing, and `/interrogate` for answer and citation work. Also run, without being asked: `/security-and-hardening` for code that handles untrusted input (uploaded PDFs, model output); `/documentation-and-adrs` for a new dependency or a decision worth keeping (ADR in `docs/decisions/`); `/code-simplification` then `/code-review-and-quality` after each step, fixing what they find in the same step. In each step's report, name the skills that ran, with "n/a" and a reason for any that didn't apply.
 - **`answer.py`:** the adversarial agents were decided 2026-12-14. `citation-checker` is in `.claude/agents/`: run it on every change to answering or citations. Build `injection-attacker` and `isolation-tester` at their own build tasks, not before.
-- **Ship:** through no-mistakes. CI is `.github/workflows/evals.yml`, which makes paid calls (about $1.23 a run) on any push to a PR touching its paths. The repo is public, so PRs must not include screenshots or chat summaries.
+- **Ship:** through no-mistakes. CI is `.github/workflows/evals.yml`, which makes paid calls (about $1.23 a run) on any push to a PR touching its paths. For a docs-only PR, add `--skip ci`: no workflow runs, so the CI step would wait for a check that never comes. The repo is public, so PRs must not include screenshots or chat summaries.
 
 ## Environment
 

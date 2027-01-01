@@ -26,7 +26,9 @@ PDF ingestion, page-aware chunking, Voyage embeddings, hybrid search in Postgres
 
 ### Out of scope for now
 
-Rerankers, background workers, AWS and Terraform, file types other than PDF, chat history, UI polish.
+Background workers, AWS and Terraform, file types other than PDF, chat history, UI polish.
+
+**Planned after January 10:** reranking (added by the owner 2026-12-31). It gets its own spec after the app stage, and becomes the default only if it beats vector search on the golden set. The set needs harder questions first, because vector search already has hit rate 1.00 and context recall 1.00.
 
 ## Tech stack
 
@@ -148,6 +150,7 @@ def chunk_pages(pages: list[Page]) -> list[Chunk]:
 | Nov 14–21 | Setup, then core script: one PDF in, a cited answer out; first 20 golden questions drafted |
 | Nov 22–Dec 20 | Hybrid search compared on the golden set (kept light for the Dec 11 Java final). Moved from Dec 11 to Dec 20 on 2026-12-11, when retrieval started late. |
 | Dec 12–Jan 10 | FastAPI endpoints, a minimal Python UI, Ragas, the CI gate, per-user isolation, deployment |
+| From Jan 11 | Reranking, compared on the golden set |
 
 ## Open questions
 
